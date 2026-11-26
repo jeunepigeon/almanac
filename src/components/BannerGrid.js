@@ -151,6 +151,7 @@ export default function BannerGrid({
   getScrollY = () => 0, // défilement de la liste (la languette est fixe à l'écran, pas dans la grille)
   cell = null,          // 1.62 : { h1, u } (partage) ; sinon bandeaux de la liste
   spacer = SPACER_HEIGHT, // espace sous la grille (pilule « + ») ; 0 dans le partage
+  minH = 0,             // 1.63 : hauteur minimale de la grille (pilule « + » visible sans bandeau)
   getLangY = null,      // 1.62 : () → haut de la languette en coordonnées de la grille (sinon liste)
   langX0 = 0,           // 1.62 : abscisse du bord gauche de l'écran dans la grille (≤ 0)
   onLangCols = null,    // (cols) → icône de la languette
@@ -279,7 +280,7 @@ export default function BannerGrid({
       const a = anims.current[id];
       if (a) Animated.timing(a.o, { toValue: 1, duration: FADE_MS, useNativeDriver: false }).start();
     });
-    const h = gridHeight(n, cols, GC) + spacer;
+    const h = Math.max(gridHeight(n, cols, GC), minH) + spacer;
     if (first) heightAnim.setValue(h);
     else if (structural) Animated.timing(heightAnim, { toValue: h, duration: MORPH_MS, easing: EASE_SOFT, useNativeDriver: false }).start();
     prevShape.current = { n, cols };
@@ -287,7 +288,7 @@ export default function BannerGrid({
   }); // à chaque rendu : moveTo ignore les cases déjà en route vers la bonne place
   // 1er affichage : la hauteur est reposée après le montage du conteneur parent (sinon une valeur
   // posée avant son branchement n'est pas prise en compte)
-  useEffect(() => { heightAnim.setValue(gridHeight(prevShape.current.n, prevShape.current.cols, GC) + spacer); }, []); // eslint-disable-line
+  useEffect(() => { heightAnim.setValue(Math.max(gridHeight(prevShape.current.n, prevShape.current.cols, GC), minH) + spacer); }, []); // eslint-disable-line
 
   // --- Gestes ---
   const setCopyGeom = (g, dur) => {

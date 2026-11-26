@@ -115,6 +115,8 @@ export default function GlobalHistoryView({ consumptions, substancesById, onTapC
           />
         ))}
       </View>
+      {/* 1.63 : nombre de résultats (jours où toutes les substances cochées sont présentes ensemble) */}
+      <Text style={styles.count}>{countLine(grouped.length, filtered ? filtered.length : 0)}</Text>
 
       {grouped.length === 0 ? (
         <View style={styles.placeholder}>
@@ -153,6 +155,10 @@ export default function GlobalHistoryView({ consumptions, substancesById, onTapC
       )}
     </View>
   );
+}
+
+export function countLine(days, prises) {
+  return `${days} jour${days > 1 ? 's' : ''} · ${prises} prise${prises > 1 ? 's' : ''}`;
 }
 
 function Pill({ label, color, active, onPress }) {
@@ -214,6 +220,10 @@ const styles = StyleSheet.create({
     fontSize: theme.font.sizes.xs,
     fontWeight: '400',
     letterSpacing: 0.5,
+  },
+  count: {
+    color: theme.colors.textMuted, fontSize: theme.font.sizes.xs, fontWeight: '300', letterSpacing: 0.5,
+    paddingHorizontal: theme.spacing.lg, marginTop: -2, fontVariant: ['tabular-nums'],
   },
   listContent: { paddingHorizontal: theme.spacing.lg, paddingBottom: 60 },
   dayHeader: {

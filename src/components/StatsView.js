@@ -43,7 +43,12 @@ export default function StatsView({
   const [windowId, setWindowId] = useState('30d');
   const [pieSelection, setPieSelection] = useState(null);
   const [infoVisible, setInfoVisible] = useState(false);
-  const [useDoses, setUseDoses] = useState(false); // false = réinitialisations, true = doses
+  const [useDosesRaw, setUseDoses] = useState(false); // false = réinitialisations, true = doses
+  // 1.63 : camembert par substance ou par catégorie de couleur (≥ 2 substances) ; toujours ouvert sur
+  // Substances. En catégories : une courbe par catégorie (somme des prises) et plus de pilule Dosage.
+  const [pieMode, setPieMode] = useState('subs');
+  const catMode = mode === 'global' && pieMode === 'cats';
+  const useDoses = catMode ? false : useDosesRaw;
   const [customStart, setCustomStart] = useState(() => Date.now() - 30 * 86400000);
   const [customEnd, setCustomEnd] = useState(() => Date.now());
   const [pickerVisible, setPickerVisible] = useState(false);
@@ -134,6 +139,65 @@ export default function StatsView({
     setPieSelection((prev) => prev ? { ...prev, [id]: !prev[id] } : prev);
   }, []);
 
+  // 1.63 — Catégories : couleurs portées par au moins 2 substances actives (comme les bandeaux).
+  // Une couleur à 1 seule substance reste affichée comme la substance.
+  const catOf = useMemo(() => {
+    if (mode !== 'global' || !substancesById) return {};
+    const byColor = {};
+    for (const sub of Object.values(substancesById)) {
+      if (!sub || sub.archived) continue;
+      (byColor[sub.color] = byColor[sub.color] || []).push(sub);
+    }
+    const out = {}; // subId → { id, color, names, subIds } (seulement les vraies catégories)
+    for (const [c, subs] of Object.entries(byColor)) {
+      if (subs.length < 2) continue;
+      const cat = { id: `cat:${c}`, color: c, names: subs.map((x) => x.name), subIds: subs.map((x) => x.id) };
+      for (const x of subs) out[x.id] = cat;
+    }
+    return out;
+  }, [mode, substancesById]);
+
+  // Lignes du camembert en mode catégories : jours cumulés des substances de la catégorie
+  const catItems = useMemo(() => {
+    if (!catMode || !globalStats) return [];
+    const items = []; const byCat = {};
+    for (const b of globalStats.breakdown) {
+      const cat = catOf[b.substance.id];
+      if (!cat) { items.push({ kind: 'sub', id: b.substance.id, color: b.substance.color, label: b.substance.name, count: b.count, subIds: [b.substance.id] }); continue; }
+      let it = byCat[cat.id];
+      if (!it) { it = byCat[cat.id] = { kind: 'cat', id: cat.id, color: cat.color, names: cat.names, count: 0, subIds: cat.subIds, counts: {} }; items.push(it); }
+      it.count += b.count; it.counts[b.substance.id] = b.count;
+    }
+    return items.sort((a, b) => a.color.localeCompare(b.color));
+  }, [catMode, globalStats, catOf]);
+
+  const catChecked = (it) => !!pieSelection && it.subIds.some((id) => pieSelection[id] !== false);
+  // Décocher une catégorie = décocher toutes ses substances (sélection partagée avec le mode Substances)
+  const toggleCat = useCallback((it) => {
+    setPieSelection((prev) => {
+      if (!prev) return prev;
+      const on = it.subIds.some((id) => prev[id] !== false);
+      const next = { ...prev };
+      for (const id of it.subIds) next[id] = !on;
+      return next;
+    });
+  }, []);
+
+  const pieDataShown = useMemo(() => {
+    if (!catMode) return pieData;
+    const data = [];
+    if (pieSelection?.sobres && globalStats?.jourssobresEntry) {
+      data.push({ id: 'sobres', label: 'Jours sobres', value: globalStats.jourssobresEntry.count, color: theme.colors.textFaint });
+    }
+    for (const it of catItems) {
+      const v = it.kind === 'cat'
+        ? it.subIds.reduce((a, id) => a + (pieSelection?.[id] !== false ? (it.counts[id] || 0) : 0), 0)
+        : (pieSelection?.[it.id] !== false ? it.count : 0);
+      if (v > 0) data.push({ id: it.id, label: it.label || it.names.join(' • '), value: v, color: it.color });
+    }
+    return data;
+  }, [catMode, pieData, catItems, pieSelection, globalStats]);
+
   // Breakdown trié par couleur (pour regrouper couleurs identiques)
   const sortedBreakdown = useMemo(() => {
     if (!globalStats?.breakdown) return [];
@@ -205,17 +269,31 @@ export default function StatsView({
 
       if (points.some((p) => p.count > 0)) {
         const visible = !pieSelection || pieSelection[subId] !== false;
-        curves.push({
-          id: sub.id,
-          name: sub.name,
-          color: sub.color,
-          points,
-          visible,
-        });
+        const cat = catMode ? catOf[subId] : null;
+        if (cat) {
+          // 1.63 : une courbe par catégorie = somme des prises de ses substances cochées
+          let cc = curves.find((x) => x.id === cat.id);
+          if (!cc) {
+            cc = { id: cat.id, name: cat.names.join(' • '), color: cat.color, points: timeline.map((p) => ({ ts: p.ts, count: 0 })), visible: false };
+            curves.push(cc);
+          }
+          if (visible) {
+            cc.visible = true;
+            points.forEach((p, i) => { cc.points[i].count += p.count; });
+          }
+        } else {
+          curves.push({
+            id: sub.id,
+            name: sub.name,
+            color: sub.color,
+            points,
+            visible,
+          });
+        }
       }
     }
     return curves;
-  }, [mode, stats, consumptionsBySubstance, substancesById, pieSelection, useDoses]);
+  }, [mode, stats, consumptionsBySubstance, substancesById, pieSelection, useDoses, catMode, catOf]);
 
   // Dernière conso toutes substances confondues (pour le hero global)
   const lastGlobalTimestamp = useMemo(() => {
@@ -380,17 +458,43 @@ export default function StatsView({
                 <TouchableOpacity onPress={() => setInfoVisible(true)} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
                   <Ionicons name="information-circle-outline" size={16} color={theme.colors.textMuted} />
                 </TouchableOpacity>
+                {/* 1.63 : Substances | Catégories (même style que Prises | Dosage) */}
+                <TouchableOpacity
+                  style={[styles.capsule, styles.capsuleWide]}
+                  activeOpacity={0.7}
+                  onPress={() => setPieMode((m) => (m === 'subs' ? 'cats' : 'subs'))}
+                >
+                  <View style={[styles.capsuleIndicator, styles.capsuleIndicatorWide, catMode && styles.capsuleIndicatorWideRight]} />
+                  <View style={styles.capsuleLabel}>
+                    <Text style={[styles.capsuleText, !catMode && styles.capsuleTextActive]}>Substances</Text>
+                  </View>
+                  <View style={styles.capsuleLabel}>
+                    <Text style={[styles.capsuleText, catMode && styles.capsuleTextActive]}>Catégories</Text>
+                  </View>
+                </TouchableOpacity>
               </View>
             }>
               <View style={styles.pieRow}>
-                <PieChart size={130} data={pieData} />
+                <PieChart size={130} data={pieDataShown} />
                 <View style={[styles.pieCheckboxList, { flex: 1 }]}>
                   {globalStats.jourssobresEntry && (
                     <PieCheckbox id="sobres" label="Jours sobres" value={globalStats.jourssobresEntry.count} color={theme.colors.textFaint} checked={!!pieSelection.sobres} onToggle={() => togglePieItem('sobres')} />
                   )}
-                  {sortedBreakdown.map((b) => (
-                    <PieCheckbox key={b.substance.id} id={b.substance.id} label={b.substance.name} value={b.count} color={b.substance.color} checked={!!pieSelection[b.substance.id]} onToggle={() => togglePieItem(b.substance.id)} />
-                  ))}
+                  {catMode
+                    ? catItems.map((it) => (
+                      <PieCheckbox
+                        key={it.id}
+                        id={it.id}
+                        label={it.kind === 'cat' ? <CatLabel names={it.names} color={it.color} on={catChecked(it)} /> : it.label}
+                        value={it.count}
+                        color={it.color}
+                        checked={catChecked(it)}
+                        onToggle={() => toggleCat(it)}
+                      />
+                    ))
+                    : sortedBreakdown.map((b) => (
+                      <PieCheckbox key={b.substance.id} id={b.substance.id} label={b.substance.name} value={b.count} color={b.substance.color} checked={!!pieSelection[b.substance.id]} onToggle={() => togglePieItem(b.substance.id)} />
+                    ))}
                 </View>
               </View>
               <Text style={styles.pieNote}>En jours · {globalStats.totalDaysInWindow}j au total</Text>
@@ -404,6 +508,7 @@ export default function StatsView({
                 <Text style={styles.infoText}>
                   Chaque tranche représente un nombre de <Text style={styles.infoEmphasis}>jours</Text> sur la période.{'\n\n'}
                   Décocher une substance l'exclut aussi du timeline et des autres graphiques.{'\n\n'}
+                  <Text style={styles.infoEmphasis}>Catégories</Text> = substances de même couleur regroupées (à partir de 2), jours cumulés.{'\n\n'}
                   <Text style={styles.infoEmphasis}>Jours sobres</Text> = jours sans aucune consommation.
                 </Text>
                 <TouchableOpacity onPress={() => setInfoVisible(false)} style={styles.infoClose}>
@@ -416,7 +521,7 @@ export default function StatsView({
           <ChartCard title={
             <View style={styles.cardTitleRow}>
               <Text style={styles.cardTitleText}>Activité dans le temps</Text>
-              <TouchableOpacity
+              {!catMode && <TouchableOpacity
                 style={styles.capsule}
                 activeOpacity={0.7}
                 onPress={() => setUseDoses((v) => !v)}
@@ -428,7 +533,7 @@ export default function StatsView({
                 <View style={styles.capsuleLabel}>
                   <Text style={[styles.capsuleText, useDoses && styles.capsuleTextActive]}>Dosage</Text>
                 </View>
-              </TouchableOpacity>
+              </TouchableOpacity>}
             </View>
           }>
             {mode === 'global' && multiCurves && multiCurves.length > 0 ? (
@@ -484,6 +589,21 @@ function Metric({ value, label }) {
   );
 }
 
+// 1.63 : nom d'une catégorie = ses substances séparées par « • », à sa couleur (comme le + des bandeaux)
+function CatLabel({ names, color, on }) {
+  return (
+    <Text style={[styles.pieCheckboxLabel, { color: on ? color : theme.colors.textFaint }]} numberOfLines={2}>
+      {names.map((n, i) => (
+        <Text key={`${n}-${i}`}>
+          {i > 0 ? ' ' : ''}
+          {i > 0 && <Text style={styles.catSep}>{'•\u00A0'}</Text>}
+          {n}
+        </Text>
+      ))}
+    </Text>
+  );
+}
+
 function PieCheckbox({ label, value, color, checked, onToggle }) {
   return (
     <Pressable onPress={onToggle} style={styles.pieCheckboxRow}>
@@ -491,7 +611,9 @@ function PieCheckbox({ label, value, color, checked, onToggle }) {
         {checked && <Ionicons name="checkmark" size={10} color="#fff" />}
       </View>
       <View style={[styles.pieCheckboxDot, { backgroundColor: color }]} />
-      <Text style={[styles.pieCheckboxLabel, !checked && styles.pieCheckboxLabelOff]} numberOfLines={1}>{label}</Text>
+      {typeof label === 'string'
+        ? <Text style={[styles.pieCheckboxLabel, !checked && styles.pieCheckboxLabelOff]} numberOfLines={1}>{label}</Text>
+        : <View style={{ flex: 1 }}>{label}</View>}
       <Text style={styles.pieCheckboxValue}>{value}j</Text>
     </Pressable>
   );
@@ -529,7 +651,7 @@ const styles = StyleSheet.create({
   metricLabel: { color: theme.colors.textFaint, fontSize: theme.font.sizes.xs, fontWeight: '300', letterSpacing: 0.5, textTransform: 'lowercase', marginTop: 4, textAlign: 'center' },
   pieRow: { flexDirection: 'row', alignItems: 'center', gap: theme.spacing.md },
   pieNote: { color: theme.colors.textFaint, fontSize: theme.font.sizes.xs, fontWeight: '300', letterSpacing: 0.5, textAlign: 'center', marginTop: theme.spacing.sm },
-  cardTitleRow: { flexDirection: 'row', alignItems: 'center', gap: theme.spacing.sm },
+  cardTitleRow: { flexDirection: 'row', alignItems: 'center', gap: theme.spacing.sm, minHeight: 26 },
   cardTitleText: { color: theme.colors.textMuted, fontSize: theme.font.sizes.xs, fontWeight: '400', letterSpacing: 1.5, textTransform: 'uppercase', flex: 1 },
   pieCheckboxList: { paddingLeft: theme.spacing.sm, gap: 4 },
   pieCheckboxRow: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingVertical: 3 },
@@ -571,6 +693,10 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: theme.colors.text,
   },
+  capsuleWide: { width: 140 },
+  capsuleIndicatorWide: { width: 68 },
+  capsuleIndicatorWideRight: { left: 70 },
+  catSep: { fontWeight: '900' },
   capsuleIndicatorRight: {
     left: 65,
   },

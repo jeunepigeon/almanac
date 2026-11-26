@@ -9,7 +9,7 @@
 //   < 1 an   -> "1 mois 12 jours" (toujours jours, même à 0)
 //   >= 1 an  -> "1 an 2 mois 3 jours" / "1 an 0 jours" / "1 an 5 mois 0 jours"
 //   1.26 : quand la 2e unité vaut 0, on descend d'une unité (plus parlant que « 0 ») :
-//     1 heure 0 min → « 1 heure » ; 1 jour 0 heure → « 1 jour 59 min » ;
+//     1 jour 0 heure → « 1 jour 59 min » ; (1.63 : sous 1 jour, « 2 heures 0 min » reste affiché tel quel)
 //     2 mois 0 jour → « 2 mois 5 heures » ; 1 an 0 mois → « 1 an 12 jours » (déjà le cas).
 
 const MS_PER_SEC = 1000;
@@ -46,7 +46,7 @@ export function formatDurationSince(timestamp, now = Date.now()) {
   if (diff < MS_PER_DAY) {
     const h = Math.floor(diff / MS_PER_HOUR);
     const m = Math.floor((diff % MS_PER_HOUR) / MS_PER_MIN);
-    if (m === 0) return plural(h, 'heure', 'heures');
+    // 1.63 : minutes toujours affichées, même à 0 (« 2 heures 0 min »)
     return `${plural(h, 'heure', 'heures')} ${m} min`;
   }
 

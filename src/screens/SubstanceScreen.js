@@ -21,6 +21,7 @@ import ConfirmModal from '../components/ConfirmModal';
 import ScrollableCalendar from '../components/ScrollableCalendar';
 import DayDetailModal from '../components/DayDetailModal';
 import StatsView from '../components/StatsView';
+import { countLine } from '../components/GlobalHistoryView';
 import NotifWizard from '../components/NotifWizard';
 import { useFlashBackground } from '../utils/flash';
 import { waitForAppReady, appStateInfo } from '../utils/appReady';
@@ -304,6 +305,8 @@ function HistoryList({ consumptions, color, onOpenDay }) {
       data={grouped}
       keyExtractor={(item) => String(item.dayTs)}
       contentContainerStyle={styles.listContent}
+      // 1.63 : total de la substance (même ligne que la Recherche de Global)
+      ListHeaderComponent={<Text style={styles.countLine}>{countLine(grouped.length, consumptions.length)}</Text>}
       renderItem={({ item }) => (
         <View>
           <Text style={styles.dayHeader}>{formatDateLong(item.dayTs)}</Text>
@@ -345,6 +348,10 @@ function FAB({ color, onPress }) {
 }
 
 const styles = StyleSheet.create({
+  countLine: {
+    color: theme.colors.textMuted, fontSize: theme.font.sizes.xs, fontWeight: '300', letterSpacing: 0.5,
+    paddingHorizontal: theme.spacing.lg, paddingTop: theme.spacing.sm, fontVariant: ['tabular-nums'],
+  },
   container: { flex: 1, backgroundColor: theme.colors.background },
   headerBox: { backgroundColor: theme.colors.background },
   // 1.50 : en-tête du haut (remplace l'en-tête d'écran de la navigation)

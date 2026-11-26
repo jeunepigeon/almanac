@@ -34,6 +34,7 @@ import haptics from '../utils/haptics';
 const ROW_HEIGHT = 68; // doit matcher le style de SubstanceRow (padding + content)
 let lastHandledNotifTick = 0;
 const EMPTY_IDS = [];
+const EMPTY_GRID_H = 22; // 1.63 : hauteur de la grille sans bandeau (place de la pilule « + »)
 
 // Flash des bandeaux et des lignes : utils/flash.js (1.36 : identique partout, calendrier compris)
 const traceAnim = (label) => () => useStore.getState().traceNotif('animation lancée', label);
@@ -134,6 +135,10 @@ export default function SubstancesPage() {
   // « Le bandeau X [et ses notifications] sera désactivé. Réactivable depuis le + » ;
   // bandeau personnalisé : « … sera supprimé. Recréable depuis le + ». Nom entre guillemets
   // insécables (le « » » ne part plus seul à la ligne).
+  // 1.63 : une seule substance → « de tout » / « Toutes » n'ont pas de sens
+  const single = substances.length === 1;
+  const recordLabel = single ? 'Plus longue période de sobriété' : 'Plus longue sobriété de tout';
+  const last24Label = single ? 'Prises · dernières 24 h' : 'Toutes prises · dernières 24 h';
   const bannerRemoveMessage = (e) => {
     const isCustom = e.startsWith('custom:');
     const n = e === '__sobre' ? notifCountOf('all')
@@ -143,8 +148,8 @@ export default function SubstancesPage() {
     const q = (t) => `«\u00A0${t}\u00A0»`;
     const def = isCustom ? useStore.getState().customBanners.find((b) => b.id === e.slice(7)) : null;
     const name = e === '__sobre' ? q('Sobre de tout')
-      : e === 'record' ? q('Plus longue sobriété de tout')
-        : e === 'last24' ? q('Toutes prises · dernières 24 h')
+      : e === 'record' ? q(recordLabel)
+        : e === 'last24' ? q(last24Label)
           : isCustom ? q(`Sobre de ${def?.name || ''}`) : null;
     const verb = isCustom ? 'supprimé' : 'désactivé';
     return (
@@ -322,7 +327,7 @@ export default function SubstancesPage() {
   // La grille gère elle-même fondu, glissements, réorganisation et pilule « + ».
   const bannerItems = bannerInfo.visible;
   const bannerCols = effectiveCols(bannerColumns, bannerItems.length);
-  const gridH = gridHeight(bannerItems.length, bannerCols) + SPACER_HEIGHT;
+  const gridH = Math.max(gridHeight(bannerItems.length, bannerCols), EMPTY_GRID_H) + SPACER_HEIGHT;
   // N1b : un seul bandeau (ou aucun) → retour en 1 colonne
   useEffect(() => { if (ready && bannerColumns === 2 && bannerItems.length <= 1) setBannerColumns(1); }, [ready, bannerColumns, bannerItems.length]); // eslint-disable-line
   const listData = useMemo(() => [
@@ -533,7 +538,9 @@ export default function SubstancesPage() {
             rowsDim.setValue(on ? 1 : 0);
           }}
           onAddPress={() => { setCatOrder(bannerInfo.categories.map((c) => c.color)); setAddBannerOpen(true); }}
-          showAdd={substances.length >= 2}
+          showAdd={substances.length >= 1}
+          // 1.63 : pilule visible dès 1 substance, même sans bandeau (petite marge pour la poser)
+          minH={EMPTY_GRID_H}
           externalLang
           onLangActive={(on) => langRef.current?.setActive(on)}
           onLangHover={(on) => langRef.current?.setHover(on)}
@@ -571,6 +578,11 @@ export default function SubstancesPage() {
       {substances.length === 0 ? (
         <View style={styles.emptyWrap}>
           <Text style={styles.emptyText}>Au moins 1 substance est nécessaire pour utiliser l'app</Text>
+          {/* 1.63 : création de la première substance (ensuite : pilule « + » des bandeaux) */}
+          <TouchableOpacity style={styles.firstBtn} onPress={() => setCreateOpen(true)} activeOpacity={0.8}>
+            <Ionicons name="add" size={18} color={theme.colors.background} />
+            <Text style={styles.firstBtnText}>Créer une première substance</Text>
+          </TouchableOpacity>
         </View>
       ) : (
         <ReorderList
@@ -604,7 +616,8 @@ export default function SubstancesPage() {
           1.56 : bord gauche ; liseré au survol aimanté */}
       <Languette ref={langRef} visible={!!reorderMode && bannerItems.length >= 2} cols={langCols} />
 
-      {!reorderMode && <FAB onPress={() => setCreateOpen(true)} />}
+      {/* 1.63 : le + rond logge une prise (« Logger une prise ») ; la création passe par la pilule des bandeaux */}
+      {!reorderMode && substances.length > 0 && <FAB onPress={() => { haptics.light(); setLast24Picker(true); }} />}
 
       <SubstanceFormModal
         visible={createOpen} mode="create"
@@ -656,13 +669,18 @@ export default function SubstancesPage() {
       {/* « + » = bandeaux à cocher / décocher. 1.41 : + record, 24 h, et création d'un bandeau personnalisé */}
       <ToggleListModal
         visible={addBannerOpen}
-        title="Bandeaux"
+        title={null}
+        sectionLabel="Bandeaux"
+        primaryAction={{
+          label: 'Nouvelle substance', icon: 'plus',
+          onPress: () => { setAddBannerOpen(false); setTimeout(() => setCreateOpen(true), 250); },
+        }}
         options={[
           {
-            id: 'record', color: theme.colors.text, label: 'Plus longue sobriété de tout', checked: colorBanners.includes('record'),
+            id: 'record', color: theme.colors.text, label: recordLabel, checked: colorBanners.includes('record'),
             removeConfirm: notifCountOf('record') > 0 ? bannerRemoveMessage('record') : null,
           },
-          { id: 'last24', color: theme.colors.text, label: 'Toutes prises · dernières 24 h', checked: colorBanners.includes('last24') },
+          { id: 'last24', color: theme.colors.text, label: last24Label, checked: colorBanners.includes('last24') },
           ...(catOrder
             ? [...bannerInfo.categories].sort((a, b) => {
               const ia = catOrder.indexOf(a.color); const ib = catOrder.indexOf(b.color);
@@ -687,7 +705,8 @@ export default function SubstancesPage() {
             ),
           })),
         ]}
-        actions={[{
+        // 1.63 : bandeau personnalisé seulement à partir de 2 substances
+        actions={substances.length < 2 ? [] : [{
           id: 'custom', label: 'Bandeau personnalisé', icon: 'plus',
           onPress: () => {
             setAddBannerOpen(false);
@@ -695,7 +714,7 @@ export default function SubstancesPage() {
             setTimeout(() => setCustomFlow({ step: 'subs', subIds: [], name: '' }), 250);
           },
         }]}
-        footer={bannerInfo.categories.length === 0 ? 'Les catégories apparaissent quand 2 substances partagent une couleur.' : null}
+        footer={substances.length >= 2 && bannerInfo.categories.length === 0 ? 'Les catégories apparaissent quand 2 substances partagent une couleur.' : null}
         onToggle={(id, on) => {
           if (on) addColorBanner(id);
           else removeColorBanner(id);
@@ -848,6 +867,11 @@ const styles = StyleSheet.create({
 
   emptyWrap: { flex: 1, justifyContent: 'center', alignItems: 'center', paddingHorizontal: theme.spacing.lg },
   emptyText: { color: theme.colors.textFaint, fontSize: theme.font.sizes.md, fontWeight: '300', textAlign: 'center', letterSpacing: 0.5 },
+  firstBtn: {
+    flexDirection: 'row', alignItems: 'center', gap: theme.spacing.sm, marginTop: theme.spacing.lg,
+    backgroundColor: theme.colors.text, borderRadius: 4, paddingVertical: 12, paddingHorizontal: theme.spacing.lg,
+  },
+  firstBtnText: { color: theme.colors.background, fontSize: theme.font.sizes.md, fontWeight: '500', letterSpacing: 0.5 },
 
   bannerPress: {},
   banner: {

@@ -145,9 +145,12 @@ export function RecordBanner(frame) {
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 30000); return () => clearInterval(t); }, []);
   const current = p.last != null && (!p.pastRecord || now - p.last > p.pastRecord.end - p.pastRecord.start);
   const c = theme.colors.text;
+  // 1.63 : une seule substance → « Plus longue période de sobriété » (« de tout » n'a pas de sens)
+  const single = useStore((st) => st.substances.length === 1);
+  const base = single ? 'PLUS LONGUE PÉRIODE DE SOBRIÉTÉ' : 'PLUS LONGUE SOBRIÉTÉ DE TOUT';
   return (
     <Frame flashColor="#FFFFFF" traceLabel="record" {...frame}>
-      <Text style={styles.label} numberOfLines={1}>{current ? 'PLUS LONGUE SOBRIÉTÉ DE TOUT · EN COURS' : 'PLUS LONGUE SOBRIÉTÉ DE TOUT'}</Text>
+      <Text style={styles.label} numberOfLines={1}>{current ? `${base} · EN COURS` : base}</Text>
       <View style={[styles.counterWrap, frame.compact && styles.counterWrapCompact]}>
         {p.last == null ? <Text style={[styles.counter, { color: c }]}>—</Text>
           : current ? <LiveCounter timestamp={p.last} style={[styles.counter, { color: c }]} numberOfLines={1} />
@@ -220,7 +223,7 @@ export function Last24Banner({ layoutWidth, ...frame }) {
   const asNumbers = groups.some((g) => g.n > 7) || dotsW > width - 2 * (frame.compact ? COMPACT_PAD + 12 : 72);
   return (
     <Frame flashColor="#FFFFFF" traceLabel="24 h" {...frame}>
-      <Text style={styles.label}>TOUTES PRISES · DERNIÈRES 24 H</Text>
+      <Text style={styles.label}>{substances.length === 1 ? 'PRISES · DERNIÈRES 24 H' : 'TOUTES PRISES · DERNIÈRES 24 H'}</Text>
       <Text style={[styles.counter, styles.last24Count]}>{total === 0 ? '—' : `${total} prise${total > 1 ? 's' : ''}`}</Text>
       {total > 0 && (
         <View style={styles.dotsRow}>

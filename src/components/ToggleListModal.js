@@ -11,7 +11,9 @@ import haptics from '../utils/haptics';
 import { hexToRgba } from '../utils/flash';
 
 // options : [{ id, color, label (texte ou élément), checked, removeConfirm?: string, hint?: string }]
-export default function ToggleListModal({ visible, title, message, options, onToggle, onClose, footer, actions = [] }) {
+// 1.63 : primaryAction = bouton plein en tête (« + Nouvelle substance » du + des bandeaux), sectionLabel = petit
+// titre de section au-dessus des cases (remplace le titre quand il n'y en a pas)
+export default function ToggleListModal({ visible, title, message, options, onToggle, onClose, footer, actions = [], primaryAction = null, sectionLabel = null }) {
   const [confirm, setConfirm] = useState(null); // option à retirer après confirmation
   useEffect(() => { if (!visible) setConfirm(null); }, [visible]);
 
@@ -25,7 +27,7 @@ export default function ToggleListModal({ visible, title, message, options, onTo
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
       <Pressable style={styles.overlay} onPress={onClose}>
         <Pressable style={styles.card} onPress={() => {}}>
-          <Text style={styles.title}>{confirm ? 'Désactiver ?' : title}</Text>
+          {(confirm || title) ? <Text style={styles.title}>{confirm ? 'Désactiver ?' : title}</Text> : null}
           {confirm ? (
             <>
               {/* 1.41 : message centré entre le titre et les boutons */}
@@ -47,6 +49,13 @@ export default function ToggleListModal({ visible, title, message, options, onTo
           ) : (
             <>
               {message ? <Text style={styles.message}>{message}</Text> : null}
+              {primaryAction ? (
+                <TouchableOpacity style={styles.primary} onPress={() => { haptics.light(); primaryAction.onPress(); }} activeOpacity={0.8}>
+                  <MaterialCommunityIcons name={primaryAction.icon || 'plus'} size={16} color={theme.colors.background} />
+                  <Text style={styles.primaryText}>{primaryAction.label}</Text>
+                </TouchableOpacity>
+              ) : null}
+              {sectionLabel ? <Text style={styles.section}>{sectionLabel}</Text> : null}
               <ScrollView keyboardShouldPersistTaps="handled" style={styles.list} showsVerticalScrollIndicator={false}>
                 {options.map((o) => (
                   <TouchableOpacity
@@ -121,6 +130,15 @@ const styles = StyleSheet.create({
     lineHeight: 20, textAlign: 'center', marginBottom: theme.spacing.md,
   },
   list: { alignSelf: 'stretch', flexGrow: 0 },
+  primary: {
+    alignSelf: 'stretch', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: theme.spacing.sm,
+    backgroundColor: theme.colors.text, borderRadius: 8, paddingVertical: 12, marginBottom: theme.spacing.md,
+  },
+  primaryText: { color: theme.colors.background, fontSize: theme.font.sizes.md, fontWeight: '500', letterSpacing: 1, textTransform: 'uppercase' },
+  section: {
+    alignSelf: 'stretch', color: theme.colors.textMuted, fontSize: theme.font.sizes.xs, fontWeight: '400',
+    letterSpacing: 1.5, textTransform: 'uppercase', marginBottom: theme.spacing.sm, marginLeft: 2,
+  },
   // 1.41 : marges réduites → les libellés tiennent sur une ligne
   option: {
     flexDirection: 'row', alignItems: 'center',

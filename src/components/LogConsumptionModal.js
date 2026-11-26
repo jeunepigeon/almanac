@@ -1,216 +1,214 @@
-import { useEffect, useState } from 'react';
+// Fenêtre de prise. 1.63 : refonte « lignes de réglage » (L-b) — une ligne par champ :
+//   QUAND   « Aujourd'hui » (tap = calendrier) · « 18:20 » (tap = horloge) ; plus de bouton « maintenant »
+//           (la fenêtre s'ouvre déjà à maintenant)
+//   DOSAGE  champ vide, dernier dosage de la substance en grisé ; pastilles des 3 derniers dosages
+//           différents (rien si la substance n'en a jamais eu)
+//   VOIE    réservée (grisée « bientôt ») pour la cinétique
+//   NOTE    toujours visible
+// VALIDER plein + Fermer. Même fenêtre en modification (crayon) : VALIDER gris tant que rien n'a changé,
+// pas de Supprimer (la corbeille reste dans la carte du jour).
+import { useEffect, useMemo, useState } from 'react';
 import {
   Modal, View, Text, TextInput, TouchableOpacity, StyleSheet,
   KeyboardAvoidingView, Platform, Pressable, ScrollView, Keyboard,
 } from 'react-native';
 import DateTimePicker from '@react-native-community/datetimepicker';
-import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { theme } from '../theme';
-import { formatDate, formatTime } from '../utils/dates';
+import { useStore } from '../store';
+import { formatDate, formatTime, startOfDay } from '../utils/dates';
+import SubstanceIcon from './SubstanceIcon';
+import { formatDosage } from './SubstancePicker';
+
+const EMPTY = [];
+
+function dayLabel(ts) {
+  const today = startOfDay(Date.now());
+  const d = startOfDay(ts);
+  if (d === today) return "Aujourd'hui";
+  const y = new Date(today); y.setDate(y.getDate() - 1); // (changements d'heure compris)
+  if (d === y.getTime()) return 'Hier';
+  return formatDate(ts);
+}
 
 export default function LogConsumptionModal({
   visible, mode = 'create', substance, initial, prefilledDate,
-  onSubmit, onDelete, onClose,
-  directEdit = false, // 1.43 : ouverte par un crayon → déjà modifiable, sans « Supprimer », bouton « Valider »
+  onSubmit, onClose,
 }) {
   const [date, setDate] = useState(new Date());
   const [dosage, setDosage] = useState('');
   const [notes, setNotes] = useState('');
   const [showDatePicker, setShowDatePicker] = useState(false);
   const [showTimePicker, setShowTimePicker] = useState(false);
-  const [editLocked, setEditLocked] = useState(mode === 'edit');
+  const history = useStore((s) => (substance ? s.consumptionsBySubstance[substance.id] : null)) || EMPTY;
 
-  // 1.32 : à la fermeture, on libère le champ (dosage / note) resté actif. Sinon React Native le
-  // croit encore ouvert et la liste suivante « mange » le 1er tap pour fermer un clavier invisible
-  // (d'où le double tap parfois nécessaire sur une prise dans le détail d'un jour).
+  // 1.32 : à la fermeture, on libère le champ resté actif (sinon le 1er tap suivant ferme un clavier invisible)
   useEffect(() => { if (!visible) Keyboard.dismiss(); }, [visible]);
 
   useEffect(() => {
-    if (visible) {
-      if (initial) {
-        setDate(new Date(initial.timestamp));
-        setDosage(initial.dosage != null ? String(initial.dosage) : '');
-        setNotes(initial.notes ?? '');
-        setEditLocked(!directEdit);
-      } else if (prefilledDate) {
-        const today = new Date(); today.setHours(0,0,0,0);
-        const target = new Date(prefilledDate); target.setHours(0,0,0,0);
-        if (target.getTime() === today.getTime()) {
-          setDate(new Date());
-        } else {
-          const d = new Date(prefilledDate);
-          d.setHours(12, 0, 0, 0);
-          setDate(d);
-        }
-        setDosage(''); setNotes(''); setEditLocked(false);
-      } else {
-        setDate(new Date()); setDosage(''); setNotes(''); setEditLocked(false);
-      }
+    if (!visible) return;
+    setShowDatePicker(false); setShowTimePicker(false);
+    if (initial) {
+      setDate(new Date(initial.timestamp));
+      setDosage(initial.dosage != null ? String(initial.dosage).replace('.', ',') : '');
+      setNotes(initial.notes ?? '');
+    } else if (prefilledDate) {
+      const today = new Date(); today.setHours(0, 0, 0, 0);
+      const target = new Date(prefilledDate); target.setHours(0, 0, 0, 0);
+      if (target.getTime() === today.getTime()) setDate(new Date());
+      else { const d = new Date(prefilledDate); d.setHours(12, 0, 0, 0); setDate(d); }
+      setDosage(''); setNotes('');
+    } else {
+      setDate(new Date()); setDosage(''); setNotes('');
     }
   }, [visible, initial, prefilledDate, mode]);
 
-  const isLocked = mode === 'edit' && editLocked;
-  // 1.44 : en modification, « Valider » / « Enregistrer » reste gris tant que rien n'a changé
-  const changed = mode !== 'edit' || !initial
+  // Derniers dosages (hors prise en cours de modification) : le plus récent en grisé, 3 différents en pastilles
+  const { lastDosage, chips } = useMemo(() => {
+    const seen = []; let last = null;
+    for (const c of history) {
+      if (c.dosage == null || (initial && c.id === initial.id)) continue;
+      if (last == null) last = c.dosage;
+      if (!seen.includes(c.dosage)) seen.push(c.dosage);
+      if (seen.length >= 3) break;
+    }
+    return { lastDosage: last, chips: seen };
+  }, [history, initial]);
+
+  const isEdit = mode === 'edit' && !!initial;
+  const cleanedDosage = dosage.trim().replace(',', '.');
+  const changed = !isEdit
     || Math.floor(date.getTime() / 60000) !== Math.floor(initial.timestamp / 60000)
-    || dosage.trim() !== (initial.dosage != null ? String(initial.dosage) : '')
+    || cleanedDosage !== (initial.dosage != null ? String(initial.dosage) : '')
     || notes.trim() !== (initial.notes ?? '').trim();
 
-  const handleDateChange = (_e, selectedDate) => {
-    if (Platform.OS === 'android') setShowDatePicker(false);
-    if (selectedDate) {
-      const newDate = new Date(date);
-      newDate.setFullYear(selectedDate.getFullYear());
-      newDate.setMonth(selectedDate.getMonth());
-      newDate.setDate(selectedDate.getDate());
-      const now = new Date();
-      setDate(newDate.getTime() > now.getTime() ? now : newDate);
-    }
-  };
+  const clampNow = (d) => { const now = new Date(); return d.getTime() > now.getTime() ? now : d; };
 
-  const handleTimeChange = (_e, selectedTime) => {
+  const handleDateChange = (e, selected) => {
+    if (Platform.OS === 'android') setShowDatePicker(false);
+    if (e?.type === 'dismissed' || !selected) return;
+    const d = new Date(date);
+    d.setFullYear(selected.getFullYear(), selected.getMonth(), selected.getDate());
+    setDate(clampNow(d));
+  };
+  const handleTimeChange = (e, selected) => {
     if (Platform.OS === 'android') setShowTimePicker(false);
-    if (selectedTime) {
-      const newDate = new Date(date);
-      newDate.setHours(selectedTime.getHours());
-      newDate.setMinutes(selectedTime.getMinutes());
-      newDate.setSeconds(0);
-      const now = new Date();
-      setDate(newDate.getTime() > now.getTime() ? now : newDate);
-    }
+    if (e?.type === 'dismissed' || !selected) return;
+    const d = new Date(date);
+    d.setHours(selected.getHours(), selected.getMinutes(), 0, 0);
+    setDate(clampNow(d));
   };
 
   const handleSubmit = () => {
-    // dosage : on accepte virgule comme séparateur décimal
-    const cleaned = dosage.trim().replace(',', '.');
+    if (!changed) return;
     let dosageValue = null;
-    if (cleaned !== '') {
-      const n = Number(cleaned);
+    if (cleanedDosage !== '') {
+      const n = Number(cleanedDosage);
       if (Number.isFinite(n)) dosageValue = n;
     }
-    onSubmit({
-      timestamp: date.getTime(),
-      dosage: dosageValue,
-      notes: notes.trim() || null,
-    });
+    onSubmit({ timestamp: date.getTime(), dosage: dosageValue, notes: notes.trim() || null });
   };
 
-  const setNow = () => setDate(new Date());
-
-  const titles = {
-    create: substance ? `Logger ${substance.name}` : 'Nouvelle consommation',
-    edit: 'Consommation',
-  };
+  const color = substance?.color || theme.colors.text;
+  const currentNum = cleanedDosage === '' ? null : Number(cleanedDosage);
 
   return (
     <Modal visible={visible} transparent animationType="none" onRequestClose={onClose}>
       <Pressable style={styles.backdrop} onPress={onClose}>
-        <KeyboardAvoidingView
-          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-          style={styles.center}
-        >
+        <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.center}>
           <Pressable style={styles.card} onPress={() => {}}>
-            <ScrollView keyboardShouldPersistTaps="handled">
+            <ScrollView keyboardShouldPersistTaps="handled" bounces={false}>
               <View style={styles.titleRow}>
-                {substance && <View style={[styles.colorDot, { backgroundColor: substance.color }]} />}
-                <Text style={styles.title}>{titles[mode]}</Text>
+                {substance ? (
+                  <View style={[styles.iconWrap, { borderColor: color }]}>
+                    <SubstanceIcon iconId={substance.icon} size={18} color={color} />
+                  </View>
+                ) : null}
+                <Text style={styles.title} numberOfLines={1}>{substance ? substance.name : 'Nouvelle prise'}</Text>
               </View>
 
-              <Text style={styles.fieldLabel}>Date et heure</Text>
-              <View style={styles.dateRow}>
-                <TouchableOpacity
-                  onPress={() => !isLocked && setShowDatePicker(true)}
-                  style={[styles.dateBtn, isLocked && styles.btnLocked]}
-                  disabled={isLocked}
-                >
-                  <MaterialCommunityIcons name="calendar" size={16} color={theme.colors.textMuted} />
-                  <Text style={styles.dateBtnText}>{formatDate(date.getTime())}</Text>
-                </TouchableOpacity>
-
-                <TouchableOpacity
-                  onPress={() => !isLocked && setShowTimePicker(true)}
-                  style={[styles.dateBtn, isLocked && styles.btnLocked]}
-                  disabled={isLocked}
-                >
-                  <MaterialCommunityIcons name="clock-outline" size={16} color={theme.colors.textMuted} />
-                  <Text style={styles.dateBtnText}>{formatTime(date.getTime())}</Text>
-                </TouchableOpacity>
-
-                {!isLocked && (
-                  <TouchableOpacity onPress={setNow} style={styles.nowBtn}>
-                    <Text style={styles.nowBtnText}>maintenant</Text>
+              {/* QUAND : deux zones (date / heure) */}
+              <View style={styles.row}>
+                <Text style={styles.label}>Quand</Text>
+                <View style={styles.whenWrap}>
+                  <TouchableOpacity onPress={() => { Keyboard.dismiss(); setShowDatePicker(true); }} hitSlop={{ top: 12, bottom: 12, left: 8, right: 4 }}>
+                    <View style={styles.zoneLine}><Text style={styles.zone}>{dayLabel(date.getTime())}</Text></View>
                   </TouchableOpacity>
-                )}
+                  <TouchableOpacity onPress={() => { Keyboard.dismiss(); setShowTimePicker(true); }} hitSlop={{ top: 12, bottom: 12, left: 4, right: 8 }}>
+                    <View style={styles.zoneLine}><Text style={[styles.zone, styles.tabular]}>{formatTime(date.getTime())}</Text></View>
+                  </TouchableOpacity>
+                </View>
               </View>
-
               {showDatePicker && (
-                <DateTimePicker
-                  value={date}
-                  mode="date"
-                  display={Platform.OS === 'ios' ? 'spinner' : 'default'}
-                  maximumDate={new Date()}
-                  onChange={handleDateChange}
-                />
+                <DateTimePicker value={date} mode="date" display={Platform.OS === 'ios' ? 'spinner' : 'default'}
+                  maximumDate={new Date()} onChange={handleDateChange} />
               )}
               {showTimePicker && (
-                <DateTimePicker
-                  value={date}
-                  mode="time"
-                  display={Platform.OS === 'ios' ? 'spinner' : 'default'}
-                  is24Hour
-                  onChange={handleTimeChange}
-                />
+                <DateTimePicker value={date} mode="time" display={Platform.OS === 'ios' ? 'spinner' : 'default'}
+                  is24Hour onChange={handleTimeChange} />
               )}
 
-              <Text style={styles.fieldLabel}>Dosage (optionnel, numérique)</Text>
-              <TextInput
-                value={dosage}
-                onChangeText={setDosage}
-                placeholder="ex : 50, 0.5, 2..."
-                placeholderTextColor={theme.colors.textFaint}
-                style={[styles.input, isLocked && styles.inputLocked]}
-                editable={!isLocked}
-                keyboardType="decimal-pad"
-                inputMode="decimal"
-              />
-
-              <Text style={styles.fieldLabel}>Commentaire (optionnel)</Text>
-              <TextInput
-                value={notes}
-                onChangeText={setNotes}
-                placeholder="contexte, ressenti, unité..."
-                placeholderTextColor={theme.colors.textFaint}
-                style={[styles.input, styles.inputMulti, isLocked && styles.inputLocked]}
-                multiline
-                editable={!isLocked}
-              />
-
-              <View style={styles.actions}>
-                {mode === 'edit' && onDelete && !directEdit && (
-                  <TouchableOpacity onPress={onDelete} style={styles.actionBtn}>
-                    <Text style={styles.actionDanger}>Supprimer</Text>
-                  </TouchableOpacity>
-                )}
-                <View style={{ flex: 1 }} />
-                <TouchableOpacity onPress={onClose} style={styles.actionBtn}>
-                  <Text style={styles.actionMuted}>Fermer</Text>
-                </TouchableOpacity>
-                {mode === 'edit' ? (
-                  isLocked ? (
-                    <TouchableOpacity onPress={() => setEditLocked(false)} style={styles.actionBtn}>
-                      <Text style={styles.actionPrimary}>Modifier</Text>
-                    </TouchableOpacity>
-                  ) : (
-                    <TouchableOpacity onPress={handleSubmit} style={styles.actionBtn} disabled={!changed}>
-                      <Text style={[styles.actionPrimary, !changed && { color: theme.colors.textFaint }]}>{directEdit ? 'Valider' : 'Enregistrer'}</Text>
-                    </TouchableOpacity>
-                  )
-                ) : (
-                  <TouchableOpacity onPress={handleSubmit} style={styles.actionBtn}>
-                    <Text style={styles.actionPrimary}>Valider</Text>
-                  </TouchableOpacity>
-                )}
+              {/* DOSAGE (+ pastilles) */}
+              <View style={[styles.row, chips.length > 0 && styles.rowNoLine]}>
+                <Text style={styles.label}>Dosage</Text>
+                <TextInput
+                  value={dosage}
+                  onChangeText={setDosage}
+                  placeholder={!isEdit && lastDosage != null ? formatDosage(lastDosage) : 'optionnel'}
+                  placeholderTextColor={theme.colors.textFaint}
+                  style={[styles.input, styles.tabular]}
+                  keyboardType="decimal-pad"
+                  inputMode="decimal"
+                  textAlign="right"
+                />
               </View>
+              {chips.length > 0 && (
+                <View style={styles.chips}>
+                  {chips.map((v) => {
+                    const on = currentNum === v;
+                    return (
+                      <TouchableOpacity
+                        key={String(v)}
+                        style={[styles.chip, on && { borderColor: color }]}
+                        onPress={() => setDosage(on ? '' : formatDosage(v))}
+                        activeOpacity={0.7}
+                      >
+                        <Text style={[styles.chipText, on && { color: theme.colors.text }]}>{formatDosage(v)}</Text>
+                      </TouchableOpacity>
+                    );
+                  })}
+                </View>
+              )}
+
+              {/* VOIE : réservée à la cinétique */}
+              <View style={[styles.row, styles.rowDashed]}>
+                <Text style={[styles.label, styles.faint]}>Voie</Text>
+                <Text style={styles.soon}>bientôt</Text>
+              </View>
+
+              {/* NOTE : toujours visible */}
+              <View style={[styles.row, styles.rowNote]}>
+                <Text style={[styles.label, styles.noteLabel]}>Note</Text>
+                <TextInput
+                  value={notes}
+                  onChangeText={setNotes}
+                  placeholder="contexte, ressenti, unité…"
+                  placeholderTextColor={theme.colors.textFaint}
+                  style={[styles.input, styles.noteInput]}
+                  multiline
+                />
+              </View>
+
+              <TouchableOpacity
+                onPress={handleSubmit}
+                disabled={!changed}
+                style={[styles.ok, !changed && styles.okOff]}
+                activeOpacity={0.85}
+              >
+                <Text style={[styles.okText, !changed && styles.okTextOff]}>VALIDER</Text>
+              </TouchableOpacity>
+              <TouchableOpacity onPress={onClose} style={styles.close} hitSlop={{ top: 6, bottom: 10, left: 30, right: 30 }}>
+                <Text style={styles.closeText}>Fermer</Text>
+              </TouchableOpacity>
             </ScrollView>
           </Pressable>
         </KeyboardAvoidingView>
@@ -219,43 +217,52 @@ export default function LogConsumptionModal({
   );
 }
 
+const ROW_H = 50;
 const styles = StyleSheet.create({
   backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.7)' },
   center: { flex: 1, justifyContent: 'center', paddingHorizontal: theme.spacing.lg },
   card: {
-    backgroundColor: theme.colors.surface, borderRadius: 4,
-    padding: theme.spacing.lg,
+    backgroundColor: theme.colors.surface, borderRadius: 6,
+    paddingHorizontal: theme.spacing.lg, paddingTop: theme.spacing.lg, paddingBottom: theme.spacing.md,
     borderWidth: StyleSheet.hairlineWidth, borderColor: theme.colors.border,
     maxHeight: '90%',
   },
-  titleRow: { flexDirection: 'row', alignItems: 'center', gap: theme.spacing.sm, marginBottom: theme.spacing.lg },
-  colorDot: { width: 10, height: 10, borderRadius: 5 },
-  title: { color: theme.colors.text, fontSize: theme.font.sizes.lg, fontWeight: '300', letterSpacing: 1 },
-  fieldLabel: {
-    color: theme.colors.textMuted, fontSize: theme.font.sizes.sm,
-    fontWeight: '400', letterSpacing: 1, textTransform: 'uppercase',
-    marginBottom: theme.spacing.sm, marginTop: theme.spacing.sm,
-  },
-  dateRow: { flexDirection: 'row', alignItems: 'center', gap: theme.spacing.sm, marginBottom: theme.spacing.md, flexWrap: 'wrap' },
-  dateBtn: {
-    flexDirection: 'row', alignItems: 'center', gap: 6,
-    paddingHorizontal: theme.spacing.sm, paddingVertical: theme.spacing.sm,
-    borderWidth: 1, borderColor: theme.colors.border, borderRadius: 4,
-  },
-  btnLocked: { opacity: 0.6 },
-  dateBtnText: { color: theme.colors.text, fontSize: theme.font.sizes.md, fontWeight: '300', fontVariant: ['tabular-nums'] },
-  nowBtn: { paddingHorizontal: theme.spacing.sm, paddingVertical: theme.spacing.sm },
-  nowBtnText: { color: theme.colors.textMuted, fontSize: theme.font.sizes.sm, fontWeight: '300', letterSpacing: 0.5, textDecorationLine: 'underline' },
-  input: {
-    color: theme.colors.text, fontSize: theme.font.sizes.md, fontWeight: '300',
+  titleRow: { flexDirection: 'row', alignItems: 'center', gap: theme.spacing.md, marginBottom: theme.spacing.md },
+  iconWrap: { width: 36, height: 36, borderRadius: 18, borderWidth: 1.5, justifyContent: 'center', alignItems: 'center' },
+  title: { flex: 1, color: theme.colors.text, fontSize: theme.font.sizes.lg, fontWeight: '300', letterSpacing: 1 },
+  row: {
+    minHeight: ROW_H, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: theme.spacing.md,
     borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: theme.colors.border,
-    paddingVertical: theme.spacing.sm, marginBottom: theme.spacing.md,
   },
-  inputLocked: { opacity: 0.7 },
-  inputMulti: { minHeight: 60, textAlignVertical: 'top' },
-  actions: { flexDirection: 'row', alignItems: 'center', gap: theme.spacing.lg, marginTop: theme.spacing.lg, flexWrap: 'wrap' },
-  actionBtn: { paddingVertical: theme.spacing.sm, paddingHorizontal: theme.spacing.sm },
-  actionMuted: { color: theme.colors.textMuted, fontSize: theme.font.sizes.md, fontWeight: '300', letterSpacing: 1 },
-  actionPrimary: { color: theme.colors.text, fontSize: theme.font.sizes.md, fontWeight: '400', letterSpacing: 1 },
-  actionDanger: { color: theme.colors.danger, fontSize: theme.font.sizes.md, fontWeight: '400', letterSpacing: 1 },
+  rowNoLine: { borderBottomWidth: 0 },
+  rowDashed: { borderBottomColor: theme.colors.border },
+  rowNote: { alignItems: 'flex-start', paddingTop: 15, paddingBottom: 6 },
+  label: {
+    color: theme.colors.textMuted, fontSize: theme.font.sizes.sm, fontWeight: '400',
+    letterSpacing: 1.5, textTransform: 'uppercase',
+  },
+  noteLabel: { marginTop: 1 },
+  faint: { color: theme.colors.textFaint },
+  whenWrap: { flexDirection: 'row', alignItems: 'center', gap: theme.spacing.md },
+  zoneLine: { borderBottomWidth: 1, borderBottomColor: theme.colors.textMuted, paddingBottom: 1 },
+  zone: { color: theme.colors.text, fontSize: theme.font.sizes.md, fontWeight: '300', letterSpacing: 0.3 },
+  tabular: { fontVariant: ['tabular-nums'] },
+  input: {
+    flex: 1, color: theme.colors.text, fontSize: theme.font.sizes.md, fontWeight: '300',
+    paddingVertical: 8, paddingHorizontal: 0, textAlign: 'right',
+  },
+  noteInput: { textAlign: 'right', paddingTop: 0, maxHeight: 96 },
+  chips: {
+    flexDirection: 'row', justifyContent: 'flex-end', gap: theme.spacing.sm, paddingBottom: 12,
+    borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: theme.colors.border,
+  },
+  chip: { borderWidth: 1, borderColor: theme.colors.border, borderRadius: 14, paddingHorizontal: 12, paddingVertical: 4 },
+  chipText: { color: theme.colors.textMuted, fontSize: theme.font.sizes.sm, fontWeight: '300', fontVariant: ['tabular-nums'] },
+  soon: { color: theme.colors.textFaint, fontSize: theme.font.sizes.sm, fontWeight: '300', fontStyle: 'italic' },
+  ok: { backgroundColor: theme.colors.text, borderRadius: 4, paddingVertical: 13, alignItems: 'center', marginTop: theme.spacing.lg },
+  okOff: { backgroundColor: theme.colors.surfaceAlt },
+  okText: { color: theme.colors.background, fontSize: theme.font.sizes.md, fontWeight: '500', letterSpacing: 1.5 },
+  okTextOff: { color: theme.colors.textFaint },
+  close: { alignSelf: 'center', paddingVertical: theme.spacing.sm, marginTop: theme.spacing.xs },
+  closeText: { color: theme.colors.textMuted, fontSize: theme.font.sizes.md, fontWeight: '300', letterSpacing: 1 },
 });

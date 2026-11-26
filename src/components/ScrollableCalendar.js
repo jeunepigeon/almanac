@@ -13,6 +13,7 @@ import { runFlash, FLASH_PEAK, FLASH_IN_MS, FLASH_OUT_MS } from '../utils/flash'
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { theme } from '../theme';
 import haptics from '../utils/haptics';
+import useToday from '../utils/useToday';
 
 // Calendrier scrollable vertical inversé (v1.1.12).
 // - Mois courant EN BAS, on remonte vers le passé EN HAUT
@@ -223,14 +224,11 @@ export default function ScrollableCalendar({
   const nk = compactNav ? 0.85 : 1;
   const ns = (v) => Math.round(v * nk);
   const navBtnSize = { width: ns(36), height: ns(36) };
-  const now = new Date();
+  // 1.63 : aujourd'hui recalculé à minuit et au retour dans l'app (avant : figé au montage)
+  const todayTime = useToday();
+  const now = new Date(todayTime);
   const currentMonth = now.getMonth();
   const currentYear = now.getFullYear();
-  const todayTime = useMemo(() => {
-    const t = new Date();
-    t.setHours(0, 0, 0, 0);
-    return t.getTime();
-  }, []);
 
   // Flash : state éphémère pour flasher un jour au saut.
   const [flashKey, setFlashKey] = useState(null);

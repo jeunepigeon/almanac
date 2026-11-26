@@ -10,13 +10,20 @@
 // téléphone 30 s ne reverrouille donc pas Almanac (version native prévue plus tard si besoin).
 
 import { useEffect, useRef, useState } from 'react';
-import { View, Text, TouchableOpacity, StyleSheet, AppState, Modal } from 'react-native';
+import { View, Text, TouchableOpacity, StyleSheet, AppState, Modal, Platform } from 'react-native';
+import * as ScreenCapture from 'expo-screen-capture';
 import * as LocalAuthentication from 'expo-local-authentication';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { theme } from '../theme';
 import { useStore } from '../store';
 
 const RELOCK_AFTER_MS = 5 * 60 * 1000;
+// 1.63 : la fenêtre du verrou reste affichée PENDANT la demande d'empreinte / code (sinon les autres
+// fenêtres ouvertes — ex. carte d'un jour — se voyaient derrière). Le téléphone affiche sa demande
+// par-dessus (iOS, et Android 9+ via BiometricPrompt). Seuls les Android 8.1 et moins, où la demande
+// s'affiche dans l'app, gardent l'ancien comportement (fenêtre retirée pendant la demande).
+const HIDE_DURING_AUTH = Platform.OS === 'android' && Platform.Version < 28;
+const CAPTURE_KEY = 'almanac-lock';
 
 // Le téléphone a-t-il un verrouillage (empreinte, visage, code, schéma) ?
 export async function deviceHasLock() {
@@ -42,8 +49,7 @@ export default function AppLock() {
   const [locked, setLocked] = useState(() => useStore.getState().appLockEnabled);
   const busyRef = useRef(false);
   const bgSinceRef = useRef(null);
-  // Pendant la demande d'empreinte / code, la fenêtre du verrou se retire : sur les anciens Android
-  // (9 et moins), la demande s'affiche DANS l'app et serait sinon cachée derrière (blocage).
+  // Demande d'empreinte / code en cours (voir HIDE_DURING_AUTH)
   const [authing, setAuthing] = useState(false);
 
   const tryUnlock = async () => {
@@ -59,6 +65,16 @@ export default function AppLock() {
   // Signale au reste de l'app que l'écran de verrouillage est affiché (le message de mise à jour attend)
   const shown = !!(locked && enabled);
   useEffect(() => { useStore.getState().setLockActive(shown); }, [shown]);
+  // 1.63 : écran verrouillé → captures bloquées et aperçu des apps récentes masqué (FLAG_SECURE) ;
+  // levé au déverrouillage (le reste du temps : captures et aperçu comme avant)
+  useEffect(() => {
+    (async () => {
+      try {
+        if (shown) await ScreenCapture.preventScreenCaptureAsync(CAPTURE_KEY);
+        else await ScreenCapture.allowScreenCaptureAsync(CAPTURE_KEY);
+      } catch (e) { /* module absent (ancien APK) : sans effet */ }
+    })();
+  }, [shown]);
 
   // Option désactivée → jamais verrouillé
   useEffect(() => { if (!enabled) setLocked(false); }, [enabled]);
@@ -97,7 +113,7 @@ export default function AppLock() {
   return (
     <>
       {screen}
-      <Modal visible={!authing} transparent={false} animationType="none" statusBarTranslucent onRequestClose={() => {}}>
+      <Modal visible={!(authing && HIDE_DURING_AUTH)} transparent={false} animationType="none" statusBarTranslucent onRequestClose={() => {}}>
         {screen}
       </Modal>
     </>
