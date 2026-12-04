@@ -42,12 +42,17 @@ function statsFromParsed(parsed) {
   return withNotifCounts(result, parsed.notifs);
 }
 
-function formatFusionResult(fused) {
+function formatFusionResult(fused, kin) {
   // Tout au pluriel, pas de (s)
-  return (
+  let txt = (
     `${fused.added} nouvelles · ${fused.merged} fusionnées · ${fused.alreadyPresent} déjà présentes\n` +
     `${fused.consosAdded} prises importées · ${fused.consosSkipped} déjà présentes`
   );
+  // 1.64 : les cinétiques identiques ne sont pas réimportées
+  if (kin && (kin.added || kin.skipped)) {
+    txt += `\n${kin.added} cinétiques personnalisées importées · ${kin.skipped} déjà présentes`;
+  }
+  return txt;
 }
 
 export default function ImportWizard({ visible, onClose, onComplete }) {
@@ -163,17 +168,22 @@ export default function ImportWizard({ visible, onClose, onComplete }) {
         ...useStore.getState().substances,
         ...useStore.getState().archivedSubstances,
       ];
+      const avantKin = useStore.getState().customKinetics.length;
       setBusyLabel('Import en cours…');
       const fused = await performFusion({
         parsed,
         activeSubs,
         substanceIds: new Set(selectedIds),
         onProgress: (cur, tot) => setProgress({ current: cur, total: tot }),
+        onKinetics: (idMap) => useStore.getState().mergeKinetics(parsed.customKinetics, parsed.subKinetics, idMap),
       });
+      const apres = useStore.getState().customKinetics.length;
+      const importables = (parsed.customKinetics || []).length;
+      const kin = { added: apres - avantKin, skipped: Math.max(0, importables - (apres - avantKin)) };
       useStore.getState().mergeBannerSetup(fused); // 1.48 : bandeaux (dont personnalisés), notifications, disposition
       await useStore.getState().loadAll();
       haptics.success();
-      setResult({ ok: true, message: formatFusionResult(fused) });
+      setResult({ ok: true, message: formatFusionResult(fused, kin) });
       setStep('result');
       onComplete?.();
     } catch (e) {

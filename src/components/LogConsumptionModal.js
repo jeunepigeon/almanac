@@ -3,7 +3,8 @@
 //           (la fenêtre s'ouvre déjà à maintenant)
 //   DOSAGE  champ vide, dernier dosage de la substance en grisé ; pastilles des 3 derniers dosages
 //           différents (rien si la substance n'en a jamais eu)
-//   VOIE    réservée (grisée « bientôt ») pour la cinétique
+//   CINÉTIQUE  1.64 : la favorite de la substance est pré-remplie (sans étoile ici — l'étoile ne
+//           se voit que dans la liste de sélection) ; grisée si aucune cinétique n'est associée
 //   NOTE    toujours visible
 // VALIDER plein + Fermer. Même fenêtre en modification (crayon) : VALIDER gris tant que rien n'a changé,
 // pas de Supprimer (la corbeille reste dans la carte du jour).
@@ -13,11 +14,14 @@ import {
   KeyboardAvoidingView, Platform, Pressable, ScrollView, Keyboard,
 } from 'react-native';
 import DateTimePicker from '@react-native-community/datetimepicker';
+import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { theme } from '../theme';
 import { useStore } from '../store';
 import { formatDate, formatTime, startOfDay } from '../utils/dates';
 import SubstanceIcon from './SubstanceIcon';
 import { formatDosage } from './SubstancePicker';
+import { resolveKinetic } from '../utils/kinetics';
+import { ROUTE_LABELS } from '../data/kinetics';
 
 const EMPTY = [];
 
@@ -37,9 +41,20 @@ export default function LogConsumptionModal({
   const [date, setDate] = useState(new Date());
   const [dosage, setDosage] = useState('');
   const [notes, setNotes] = useState('');
+  const [kineticId, setKineticId] = useState(null);
+  const [kinOpen, setKinOpen] = useState(false);
   const [showDatePicker, setShowDatePicker] = useState(false);
   const [showTimePicker, setShowTimePicker] = useState(false);
   const history = useStore((s) => (substance ? s.consumptionsBySubstance[substance.id] : null)) || EMPTY;
+  const customKinetics = useStore((s) => s.customKinetics);
+  const subKin = useStore((s) => (substance ? s.subKinetics[substance.id] : null));
+  const kinIds = subKin?.ids || EMPTY;
+  const kinFav = subKin?.fav || null;
+  const kinLabel = (kid) => {
+    const k = resolveKinetic(kid, customKinetics);
+    if (!k) return null;
+    return kid.startsWith('custom:') ? k.name : (ROUTE_LABELS[k.route] || k.route);
+  };
 
   // 1.32 : à la fermeture, on libère le champ resté actif (sinon le 1er tap suivant ferme un clavier invisible)
   useEffect(() => { if (!visible) Keyboard.dismiss(); }, [visible]);
@@ -51,16 +66,19 @@ export default function LogConsumptionModal({
       setDate(new Date(initial.timestamp));
       setDosage(initial.dosage != null ? String(initial.dosage).replace('.', ',') : '');
       setNotes(initial.notes ?? '');
+      // 1.64 : en modification, la cinétique enregistrée ; si elle a disparu, on ne force rien
+      setKineticId(initial.kineticId ?? null);
+      setKinOpen(false);
     } else if (prefilledDate) {
       const today = new Date(); today.setHours(0, 0, 0, 0);
       const target = new Date(prefilledDate); target.setHours(0, 0, 0, 0);
       if (target.getTime() === today.getTime()) setDate(new Date());
       else { const d = new Date(prefilledDate); d.setHours(12, 0, 0, 0); setDate(d); }
-      setDosage(''); setNotes('');
+      setDosage(''); setNotes(''); setKineticId(kinFav); setKinOpen(false);
     } else {
-      setDate(new Date()); setDosage(''); setNotes('');
+      setDate(new Date()); setDosage(''); setNotes(''); setKineticId(kinFav); setKinOpen(false);
     }
-  }, [visible, initial, prefilledDate, mode]);
+  }, [visible, initial, prefilledDate, mode]); // eslint-disable-line
 
   // Derniers dosages (hors prise en cours de modification) : le plus récent en grisé, 3 différents en pastilles
   const { lastDosage, chips } = useMemo(() => {
@@ -79,7 +97,8 @@ export default function LogConsumptionModal({
   const changed = !isEdit
     || Math.floor(date.getTime() / 60000) !== Math.floor(initial.timestamp / 60000)
     || cleanedDosage !== (initial.dosage != null ? String(initial.dosage) : '')
-    || notes.trim() !== (initial.notes ?? '').trim();
+    || notes.trim() !== (initial.notes ?? '').trim()
+    || (kineticId ?? null) !== (initial.kineticId ?? null);
 
   const clampNow = (d) => { const now = new Date(); return d.getTime() > now.getTime() ? now : d; };
 
@@ -105,7 +124,7 @@ export default function LogConsumptionModal({
       const n = Number(cleanedDosage);
       if (Number.isFinite(n)) dosageValue = n;
     }
-    onSubmit({ timestamp: date.getTime(), dosage: dosageValue, notes: notes.trim() || null });
+    onSubmit({ timestamp: date.getTime(), dosage: dosageValue, notes: notes.trim() || null, kineticId: kineticId ?? null });
   };
 
   const color = substance?.color || theme.colors.text;
@@ -179,11 +198,57 @@ export default function LogConsumptionModal({
                 </View>
               )}
 
-              {/* VOIE : réservée à la cinétique */}
-              <View style={[styles.row, styles.rowDashed]}>
-                <Text style={[styles.label, styles.faint]}>Voie</Text>
-                <Text style={styles.soon}>bientôt</Text>
-              </View>
+              {/* CINÉTIQUE : favorite pré-remplie, grisée si la substance n'en a aucune */}
+              <TouchableOpacity
+                style={[styles.row, kinIds.length === 0 && styles.rowDashed]}
+                onPress={() => { if (kinIds.length) { Keyboard.dismiss(); setKinOpen((v) => !v); } }}
+                activeOpacity={kinIds.length ? 0.7 : 1}
+              >
+                <Text style={[styles.label, kinIds.length === 0 && styles.faint]}>Cinétique</Text>
+                {kinIds.length === 0 ? (
+                  <Text style={styles.soon}>aucune associée</Text>
+                ) : (
+                  <View style={styles.whenWrap}>
+                    <View style={styles.zoneLine}>
+                      <Text style={styles.zone}>{kinLabel(kineticId) || 'aucune'}</Text>
+                    </View>
+                  </View>
+                )}
+              </TouchableOpacity>
+              {kinOpen && (
+                <View style={styles.kinList}>
+                  {kinIds.map((kid) => {
+                    const on = kineticId === kid;
+                    return (
+                      <TouchableOpacity
+                        key={kid}
+                        style={styles.kinItem}
+                        onPress={() => { setKineticId(kid); setKinOpen(false); }}
+                        activeOpacity={0.7}
+                      >
+                        <MaterialCommunityIcons
+                          name={kinFav === kid ? 'star' : 'star-outline'}
+                          size={14}
+                          color={kinFav === kid ? color : theme.colors.textFaint}
+                        />
+                        <Text style={[styles.kinTxt, on && { color: theme.colors.text }]} numberOfLines={1}>
+                          {kinLabel(kid)}
+                        </Text>
+                        {on && <MaterialCommunityIcons name="check" size={14} color={color} />}
+                      </TouchableOpacity>
+                    );
+                  })}
+                  <TouchableOpacity
+                    style={styles.kinItem}
+                    onPress={() => { setKineticId(null); setKinOpen(false); }}
+                    activeOpacity={0.7}
+                  >
+                    <View style={{ width: 14 }} />
+                    <Text style={[styles.kinTxt, kineticId == null && { color: theme.colors.text }]}>aucune</Text>
+                    {kineticId == null && <MaterialCommunityIcons name="check" size={14} color={color} />}
+                  </TouchableOpacity>
+                </View>
+              )}
 
               {/* NOTE : toujours visible */}
               <View style={[styles.row, styles.rowNote]}>
@@ -259,6 +324,9 @@ const styles = StyleSheet.create({
   chip: { borderWidth: 1, borderColor: theme.colors.border, borderRadius: 14, paddingHorizontal: 12, paddingVertical: 4 },
   chipText: { color: theme.colors.textMuted, fontSize: theme.font.sizes.sm, fontWeight: '300', fontVariant: ['tabular-nums'] },
   soon: { color: theme.colors.textFaint, fontSize: theme.font.sizes.sm, fontWeight: '300', fontStyle: 'italic' },
+  kinList: { paddingBottom: theme.spacing.sm, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: theme.colors.border },
+  kinItem: { flexDirection: 'row', alignItems: 'center', gap: theme.spacing.sm, paddingVertical: 7, paddingLeft: theme.spacing.sm },
+  kinTxt: { flex: 1, color: theme.colors.textMuted, fontSize: theme.font.sizes.sm, fontWeight: '300' },
   ok: { backgroundColor: theme.colors.text, borderRadius: 4, paddingVertical: 13, alignItems: 'center', marginTop: theme.spacing.lg },
   okOff: { backgroundColor: theme.colors.surfaceAlt },
   okText: { color: theme.colors.background, fontSize: theme.font.sizes.md, fontWeight: '500', letterSpacing: 1.5 },

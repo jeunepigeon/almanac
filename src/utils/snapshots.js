@@ -4,7 +4,7 @@
 import * as Crypto from 'expo-crypto';
 import { dbGetAllConsumptions, dbInsertSnapshot, dbGetAllSnapshots, dbGetSnapshotData, dbGetSnapshotSize } from '../db';
 
-const SCHEMA_VERSION = 1;
+const SCHEMA_VERSION = 2; // 1.64 : + cinétiques
 
 import { JS_VERSION } from '../version';
 
@@ -83,7 +83,7 @@ export function serializeSnapshotWithCounts(args, substanceIds = null) {
   return data;
 }
 
-export function serializeSnapshot({ substances, archivedSubstances, consumptions, banners = [], notifs = [], customBanners = [], bannerColumns = null }, substanceIds = null, withCounts = false) {
+export function serializeSnapshot({ substances, archivedSubstances, consumptions, banners = [], notifs = [], customBanners = [], bannerColumns = null, customKinetics = [], subKinetics = {} }, substanceIds = null, withCounts = false) {
   const allSubs = [...(substances || []), ...(archivedSubstances || [])];
   const filteredSubs = substanceIds
     ? allSubs.filter((s) => substanceIds.includes(s.id))
@@ -115,6 +115,7 @@ export function serializeSnapshot({ substances, archivedSubstances, consumptions
       dosage: c.dosage ?? null,
       notes: c.notes ?? null,
       createdAt: c.createdAt ?? c.created_at ?? Date.now(),
+      kineticId: c.kineticId ?? c.kinetic_id ?? null,
     })),
     // 1.48 : toutes les entrées (couleurs, __sobre, record, last24, custom:<id>) + définitions des
     // bandeaux personnalisés + disposition (1 ou 2 colonnes)
@@ -122,6 +123,11 @@ export function serializeSnapshot({ substances, archivedSubstances, consumptions
     customBanners: kept.customBanners,
     bannerColumns: bannerColumns === 2 ? 2 : bannerColumns === 1 ? 1 : null,
     notifs: filterNotifsForSubs(notifs, filteredSubs, kept.banners),
+    // 1.64 : TOUTES les cinétiques perso partent, même celles qui ne servent à aucune substance
+    // exportée (quelqu'un qui a réglé une courbe veut la retrouver). Les rattachements, eux, sont
+    // filtrés sur les substances exportées.
+    customKinetics,
+    subKinetics: Object.fromEntries(Object.entries(subKinetics || {}).filter(([sid]) => filteredIds.has(sid))),
   };
   const json = JSON.stringify(payload);
   if (withCounts) return { json, subsCount: payload.substances.length, consCount: payload.consumptions.length };
@@ -141,6 +147,8 @@ export function parseSnapshot(jsonStr) {
     notifs: Array.isArray(obj.notifs) ? obj.notifs : [],
     banners: (obj.banners || []).slice().sort((a, b) => (a.position ?? 0) - (b.position ?? 0)).map((b) => b.color).filter(Boolean),
     customBanners: Array.isArray(obj.customBanners) ? obj.customBanners : [],
+    customKinetics: Array.isArray(obj.customKinetics) ? obj.customKinetics : [],
+    subKinetics: (obj.subKinetics && typeof obj.subKinetics === 'object') ? obj.subKinetics : {},
     bannerColumns: obj.bannerColumns ?? null,
   };
 }
@@ -148,8 +156,8 @@ export function parseSnapshot(jsonStr) {
 // Crée un snapshot en DB depuis l'état actuel du store.
 // name = nom déjà finalisé avec date (ex "remise-a-zero-27-07-2026").
 // substanceIds = optionnel pour filtrer.
-export async function createSnapshot({ substances, archivedSubstances, consumptions, banners = [], notifs = [], customBanners = [], bannerColumns = null }, name, substanceIds = null) {
-  const { json: data, subsCount, consCount } = serializeSnapshotWithCounts({ substances, archivedSubstances, consumptions, banners, notifs, customBanners, bannerColumns }, substanceIds);
+export async function createSnapshot({ substances, archivedSubstances, consumptions, banners = [], notifs = [], customBanners = [], bannerColumns = null, customKinetics = [], subKinetics = {} }, name, substanceIds = null) {
+  const { json: data, subsCount, consCount } = serializeSnapshotWithCounts({ substances, archivedSubstances, consumptions, banners, notifs, customBanners, bannerColumns, customKinetics, subKinetics }, substanceIds);
   const id = await Crypto.randomUUID();
   const snap = {
     id,

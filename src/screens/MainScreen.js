@@ -27,7 +27,7 @@ import SubstanceOverlay from './SubstanceOverlay';
 //  1.53 : retour = le glisser depuis Calendrier (plus d'image qui glisse : plus de flash noir).
 //  1.54 : la substance n'est plus dans ce défilement : c'est une SURCOUCHE posée sur la liste (immobile
 //  dessous), voir SubstanceOverlay. Ce défilement ne contient plus que Liste · Global (3 onglets).
-const TABS = ['calendar', 'history', 'stats'];
+const TABS = ['calendar', 'history', 'stats', 'kinetics'];
 const AnimatedPager = Reanimated.createAnimatedComponent(PagerView);
 const C_FAINT = theme.colors.textFaint; // couleurs lues sur le fil d'affichage
 const C_TEXT = theme.colors.text;
@@ -54,15 +54,15 @@ export default function MainScreen() {
   const { width: winW } = useWindowDimensions();
   const [page, setPage] = useState(0);
   const pageRef = useRef(0);
-  const [lastGlobal, setLastGlobal] = useState(1); // dernier onglet de Global affiché (page 1 à 3)
+  const [lastGlobal, setLastGlobal] = useState(1); // dernier onglet de Global affiché (page 1 à 4)
   // Pages construites à la 1re visite, puis toutes peu après (prêtes au glisser)
   const [gVisited, setGVisited] = useState({ calendar: true });
   useEffect(() => {
-    const t = setTimeout(() => setGVisited({ calendar: true, history: true, stats: true }), 600);
+    const t = setTimeout(() => setGVisited({ calendar: true, history: true, stats: true, kinetics: true }), 600);
     return () => clearTimeout(t);
   }, []);
 
-  // Position du défilement (fil d'affichage) : 0 = liste, 1 à 3 = onglets
+  // Position du défilement (fil d'affichage) : 0 = liste, 1 à 4 = onglets
   const pos = useSharedValue(0);
   const onPageScroll = useEvent((e) => {
     'worklet';
@@ -259,8 +259,9 @@ export default function MainScreen() {
             <View key="p-calendar" style={[styles.page, { paddingTop: tabsH }]}>{g.calendar}</View>
             <View key="p-history" style={[styles.page, { paddingTop: tabsH }]}>{g.history}</View>
             <View key="p-stats" style={[styles.page, { paddingTop: tabsH }]}>{g.stats}</View>
+            <View key="p-kinetics" style={[styles.page, { paddingTop: tabsH }]}>{g.kinetics}</View>
           </AnimatedPager>
-          {/* Onglets + petit compteur : fixes entre les 3 pages, glissent avec la page vers la liste */}
+          {/* Onglets + petit compteur : fixes entre les pages de Global, glissent avec la page vers la liste */}
           <Reanimated.View
             style={[styles.gHeader, slideStyle]}
             onLayout={(e) => { const h = Math.round(e.nativeEvent.layout.height); if (h > 0 && h !== tabsH) setTabsH(h); }}

@@ -25,6 +25,7 @@ import { countLine } from '../components/GlobalHistoryView';
 import NotifWizard from '../components/NotifWizard';
 import { useFlashBackground } from '../utils/flash';
 import { waitForAppReady, appStateInfo } from '../utils/appReady';
+import KineticsPage from '../components/KineticsPage';
 
 // 1.50 — Une substance = les mêmes 3 pages que Global (Calendrier · Recherche · Stats), placées par
 // MainScreen à droite de la liste, à la place de Global : même code de navigation, mêmes gestes
@@ -38,7 +39,8 @@ function dayKeyOf(ts) {
   return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
 }
 
-const TAB_IDS = ['calendar', 'history', 'stats'];
+const TAB_IDS = ['calendar', 'history', 'stats', 'kinetics'];
+const TAB_LABELS = ['Calendrier', 'Recherche', 'Stats', 'Cinétique'];
 
 export function useSubstancePages({ sub, activeTab, goTab, visited = {}, onBack, pos, onCalendarPlaced = null }) {
   const navigation = useNavigation();
@@ -154,8 +156,12 @@ export function useSubstancePages({ sub, activeTab, goTab, visited = {}, onBack,
       substanceId={substanceId}
     />
   ) : null), [!!substance, visited.stats, consumptions, subColor, substanceId, navigation]); // eslint-disable-line
+  // 1.64 : 4e page — la courbe de cinétique de cette substance
+  const kinetics = useMemo(() => (substance && visited.kinetics ? (
+    <KineticsPage key={substanceId} mode="substance" substance={substance} />
+  ) : null), [!!substance, visited.kinetics, substanceId, subColor]); // eslint-disable-line
 
-  if (!substance) return { topBar: null, header: null, calendar: null, history: null, stats: null, fab: null, modals: null, reorgBar: null };
+  if (!substance) return { topBar: null, header: null, calendar: null, history: null, stats: null, kinetics: null, fab: null, modals: null, reorgBar: null };
 
   // En-tête du haut (comme l'en-tête d'écran d'avant) : flèche retour, nom, cloche de la substance
   const topBar = (
@@ -183,7 +189,7 @@ export function useSubstancePages({ sub, activeTab, goTab, visited = {}, onBack,
   // 1.46 : onglets en haut, petit compteur dessous (même disposition que Global)
   const header = (
     <View style={styles.headerBox}>
-      <AnimatedTabs pos={pos} dimmed={countersEditing} onPress={(i) => goTab(TAB_IDS[i])} />
+      <AnimatedTabs pos={pos} dimmed={countersEditing} labels={TAB_LABELS} onPress={(i) => goTab(TAB_IDS[i])} />
       <TopCounter
         label="Sobre depuis"
         timestamp={lastTimestamp}
@@ -269,7 +275,7 @@ export function useSubstancePages({ sub, activeTab, goTab, visited = {}, onBack,
     </>
   );
 
-  return { topBar, header, calendar, history, stats, fab, modals, reorgBar };
+  return { topBar, header, calendar, history, stats, kinetics, fab, modals, reorgBar };
 }
 
 function HistoryList({ consumptions, color, onOpenDay }) {

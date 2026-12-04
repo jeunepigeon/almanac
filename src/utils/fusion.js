@@ -31,7 +31,9 @@ function normalizeName(name) {
  * @param {function} onProgress - (current, total) → void (optionnel)
  * @returns {Promise<{added, merged, consosAdded, consosSkipped}>}
  */
-export async function performFusion({ parsed, activeSubs, substanceIds, onProgress }) {
+// onKinetics (1.64) : appelé dès que les substances ont leur id final, pour fusionner les
+// cinétiques perso et récupérer la table ancien identifiant -> nouveau (voir store.mergeKinetics).
+export async function performFusion({ parsed, activeSubs, substanceIds, onProgress, onKinetics }) {
   const activeByName = new Map();
   for (const s of activeSubs) {
     activeByName.set(normalizeName(s.name), s);
@@ -67,6 +69,9 @@ export async function performFusion({ parsed, activeSubs, substanceIds, onProgre
     }
   }
 
+  // 1.64 : cinétiques avant les prises, pour que leurs identifiants soient déjà reroutés
+  const kineticMap = onKinetics ? (onKinetics(idMap) || {}) : {};
+
   // Pré-charge les timestamps existants : UNE requête (avant : une par substance)
   const destIds = new Set(Object.values(idMap));
   const existingTsBySub = {};
@@ -95,6 +100,7 @@ export async function performFusion({ parsed, activeSubs, substanceIds, onProgre
       toInsert.push({
         id: uuid(), substanceId: destSubId, timestamp: c.timestamp,
         dosage: c.dosage, notes: c.notes, createdAt: c.createdAt || c.timestamp,
+        kineticId: c.kineticId ? (kineticMap[c.kineticId] ?? c.kineticId) : null,
       });
       seen.add(c.timestamp);
       consosAdded++;

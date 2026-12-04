@@ -31,6 +31,7 @@ function normalizeName(name) {
 import { dbGetSnapshotData } from '../db';
 import * as Crypto from 'expo-crypto';
 import { getJSON, setJSON } from '../utils/prefs';
+import { memeCinetique, resolveKinetic } from '../utils/kinetics';
 import { formatDayKey } from '../utils/dates';
 
 // --- Stock central des prises (1.31) ---
@@ -69,6 +70,8 @@ const SOBRE_BANNER_KEY = 'almanac.sobreBanner';     // 1.40 : bandeau « Sobre d
 const EXTRA_COUNTERS_KEY = 'almanac.extraCounters'; // 1.40 : compteurs ajoutés sous « Sobre depuis »
 const CUSTOM_BANNERS_KEY = 'almanac.customBanners'; // 1.41 : bandeaux personnalisés [{ id, name, subIds }]
 const BANNER_COLUMNS_KEY = 'almanac.bannerColumns'; // 1.48 : bandeaux sur 1 ou 2 colonnes
+const CUSTOM_KINETICS_KEY = 'almanac.customKinetics'; // 1.64 : cinétiques perso [{ id, name, d, m, p, s, hl, elim, dose, unit, from }]
+const SUB_KINETICS_KEY = 'almanac.subKinetics';       // 1.64 : { [subId]: { ids: ['base:…'], fav: 'base:…' | null } }
 
 // Notifications de paliers (1.25). Une règle = { target: 'all' | 'color' | 'sub', key, palier }
 // 1.41 : + 'custom' (key = id du bandeau personnalisé) et 'record' (key null, palier 'record')
@@ -185,6 +188,101 @@ export const useStore = create((set, get) => ({
   // Ils vivent dans la liste des bandeaux (colorBanners) sous l'entrée `custom:<id>`.
   customBanners: [],
   saveCustomBanners: (list) => { set({ customBanners: list }); setJSON(CUSTOM_BANNERS_KEY, list); },
+
+  // ---- Cinétiques (1.64) ----
+  // Les perso vivent hors base, comme les bandeaux personnalisés, et partent dans les sauvegardes.
+  customKinetics: [],
+  subKinetics: {},
+  saveCustomKinetics: (list) => { set({ customKinetics: list }); setJSON(CUSTOM_KINETICS_KEY, list); },
+  saveSubKinetics: (map) => { set({ subKinetics: map }); setJSON(SUB_KINETICS_KEY, map); },
+
+  addCustomKinetic: (k) => {
+    const id = `ck_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`;
+    const created = { ...k, id, createdAt: Date.now() };
+    get().saveCustomKinetics([...get().customKinetics, created]);
+    return created;
+  },
+  updateCustomKinetic: (id, fields) => {
+    get().saveCustomKinetics(get().customKinetics.map((k) => (k.id === id ? { ...k, ...fields } : k)));
+  },
+  removeCustomKinetic: (id) => {
+    const kid = `custom:${id}`;
+    get().saveCustomKinetics(get().customKinetics.filter((k) => k.id !== id));
+    // Détache partout ; les prises gardent leur kineticId, elles ne tracent simplement plus
+    const map = { ...get().subKinetics };
+    for (const sid of Object.keys(map)) {
+      const e = map[sid];
+      if (!e?.ids?.includes(kid)) continue;
+      map[sid] = { ids: e.ids.filter((x) => x !== kid), fav: e.fav === kid ? null : e.fav };
+    }
+    get().saveSubKinetics(map);
+  },
+
+  kineticsOf: (subId) => get().subKinetics[subId]?.ids || [],
+  favKineticOf: (subId) => get().subKinetics[subId]?.fav || null,
+
+  attachKinetic: (subId, kid) => {
+    const e = get().subKinetics[subId] || { ids: [], fav: null };
+    if (e.ids.includes(kid)) return;
+    get().saveSubKinetics({ ...get().subKinetics, [subId]: { ...e, ids: [...e.ids, kid] } });
+  },
+  detachKinetic: (subId, kid) => {
+    const e = get().subKinetics[subId];
+    if (!e) return;
+    get().saveSubKinetics({
+      ...get().subKinetics,
+      [subId]: { ids: e.ids.filter((x) => x !== kid), fav: e.fav === kid ? null : e.fav },
+    });
+  },
+  setFavKinetic: (subId, kid) => {
+    const e = get().subKinetics[subId] || { ids: [], fav: null };
+    get().saveSubKinetics({ ...get().subKinetics, [subId]: { ...e, fav: e.fav === kid ? null : kid } });
+  },
+  // Nombre de prises qui utilisent une cinétique (avertissement avant suppression)
+  countUsing: (kid) => get().allConsumptions.filter((c) => c.kineticId === kid).length,
+
+  // Fusion à l'import (règle C11) : une perso identique n'est pas réimportée ; une perso
+  // différente qui porte un nom déjà pris arrive sous « nom (2) ». Renvoie la table de
+  // correspondance ancien identifiant → nouveau, pour rerouter les prises et les rattachements.
+  mergeKinetics: (importees = [], subMap = {}, idMap = {}) => {
+    const map = {};
+    if (Array.isArray(importees) && importees.length) {
+      const courantes = [...get().customKinetics];
+      for (const k of importees) {
+        if (!k?.id) continue;
+        const identique = courantes.find((e) => memeCinetique(e, k));
+        if (identique) { map[`custom:${k.id}`] = `custom:${identique.id}`; continue; }
+        let nom = (k.name || 'Cinétique').trim();
+        if (courantes.some((e) => e.name === nom)) {
+          let n = 2;
+          while (courantes.some((e) => e.name === `${nom} (${n})`)) n += 1;
+          nom = `${nom} (${n})`;
+        }
+        const nouvelle = { ...k, name: nom };
+        courantes.push(nouvelle);
+        map[`custom:${k.id}`] = `custom:${k.id}`;
+      }
+      get().saveCustomKinetics(courantes);
+    }
+    // Rattachements : on route les identifiants et on ne garde que ce qui existe
+    if (subMap && typeof subMap === 'object') {
+      const perso = get().customKinetics;
+      const vivante = (kid) => !!resolveKinetic(map[kid] ?? kid, perso);
+      const next = { ...get().subKinetics };
+      for (const [sid, e] of Object.entries(subMap)) {
+        const dest = idMap[sid] ?? sid;
+        const ids = (e?.ids || []).map((kid) => map[kid] ?? kid).filter(vivante);
+        if (!ids.length) continue;
+        const dejaLa = next[dest] || { ids: [], fav: null };
+        const fusion = [...dejaLa.ids];
+        for (const kid of ids) if (!fusion.includes(kid)) fusion.push(kid);
+        const favImp = e?.fav ? (map[e.fav] ?? e.fav) : null;
+        next[dest] = { ids: fusion, fav: dejaLa.fav || (vivante(favImp) ? favImp : null) };
+      }
+      get().saveSubKinetics(next);
+    }
+    return map;
+  },
   createCustomBanner: (name, subIds) => {
     const id = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
     get().saveCustomBanners([...get().customBanners, { id, name: name.trim(), subIds }]);
@@ -358,7 +456,7 @@ export const useStore = create((set, get) => ({
 
   loadAll: async () => {
     // Lectures en parallèle (avant : l'une après l'autre)
-    const [all, rawCons, snapshots, colorBannersRaw, notifRules, appLockEnabled, sobrePref, extraCounters, customBanners, bannerColumns] = await Promise.all([
+    const [all, rawCons, snapshots, colorBannersRaw, notifRules, appLockEnabled, sobrePref, extraCounters, customBanners, bannerColumns, customKinetics, subKinetics] = await Promise.all([
       dbGetSubstances({ includeArchived: true }),
       dbGetAllConsumptions(),
       dbGetAllSnapshots(),
@@ -369,6 +467,8 @@ export const useStore = create((set, get) => ({
       getJSON(EXTRA_COUNTERS_KEY, {}),
       getJSON(CUSTOM_BANNERS_KEY, []),
       getJSON(BANNER_COLUMNS_KEY, 1),
+      getJSON(CUSTOM_KINETICS_KEY, []),
+      getJSON(SUB_KINETICS_KEY, {}),
     ]);
     // 1.40 : jamais réglé → affiché si l'app contient déjà des données (il l'était avant), sinon
     // masqué (nouvelle installation : aucun bandeau au départ)
@@ -392,6 +492,8 @@ export const useStore = create((set, get) => ({
       consumptionsLoaded: true,
       colorBanners,
       bannerColumns: bannerColumns === 2 ? 2 : 1,
+      customKinetics: Array.isArray(customKinetics) ? customKinetics : [],
+      subKinetics: (subKinetics && typeof subKinetics === 'object') ? subKinetics : {},
       notifRules: normalizeRules(notifRules),
       appLockEnabled: !!appLockEnabled,
       sobreBanner: !!sobreBanner,
@@ -438,7 +540,7 @@ export const useStore = create((set, get) => ({
     const dbAllCons = state.consumptionsLoaded ? state.allConsumptions : await dbGetAllConsumptions();
     const uniqueName = await makeUniqueSnapshotName(baseName);
     const snap = await createSnapshot(
-      { substances: state.substances, archivedSubstances: state.archivedSubstances, consumptions: dbAllCons, banners: state.colorBanners, notifs: state.notifRules, customBanners: state.customBanners, bannerColumns: state.bannerColumns },
+      { substances: state.substances, archivedSubstances: state.archivedSubstances, consumptions: dbAllCons, banners: state.colorBanners, notifs: state.notifRules, customBanners: state.customBanners, bannerColumns: state.bannerColumns, customKinetics: state.customKinetics, subKinetics: state.subKinetics },
       uniqueName,
       substanceIds
     );
@@ -498,6 +600,9 @@ export const useStore = create((set, get) => ({
       }
     }
 
+    // 1.64 : cinétiques perso avant les prises, pour que kineticMap soit prêt
+    const kineticMap = get().mergeKinetics(snap.customKinetics, snap.subKinetics, idMap);
+
     // Consos : ajouter celles qui n'existent pas déjà (dedup par timestamp exact sur dest)
     let added = 0;
     for (const c of snap.consumptions) {
@@ -510,6 +615,7 @@ export const useStore = create((set, get) => ({
       await dbInsertConsumptionRaw({
         id: c.id, substanceId: destSubId, timestamp: c.timestamp,
         dosage: c.dosage, notes: c.notes, createdAt: c.createdAt,
+        kineticId: kineticMap[c.kineticId] ?? c.kineticId ?? null,
       });
       added++;
     }
@@ -622,15 +728,15 @@ export const useStore = create((set, get) => ({
 
   // Ajout / modification / suppression : la base, puis le stock central en mémoire (1.31).
   // Chaque substance a TOUJOURS sa liste complète (plus de liste partielle ni de compteur à « — »).
-  createConsumption: async ({ substanceId, timestamp, dosage, notes }) => {
-    const created = withDayKey(await dbCreateConsumption({ substanceId, timestamp, dosage, notes }));
+  createConsumption: async ({ substanceId, timestamp, dosage, notes, kineticId }) => {
+    const created = withDayKey(await dbCreateConsumption({ substanceId, timestamp, dosage, notes, kineticId }));
     set((state) => applyConsumptionChange(state, substanceId, (list) => [...list, created], (all) => [...all, created]));
     return created;
   },
 
-  updateConsumption: async (id, substanceId, { timestamp, dosage, notes }) => {
-    await dbUpdateConsumption(id, { timestamp, dosage, notes });
-    const patch = (c) => (c.id === id ? withDayKey({ ...c, timestamp, dosage, notes }) : c);
+  updateConsumption: async (id, substanceId, { timestamp, dosage, notes, kineticId }) => {
+    await dbUpdateConsumption(id, { timestamp, dosage, notes, kineticId });
+    const patch = (c) => (c.id === id ? withDayKey({ ...c, timestamp, dosage, notes, kineticId: kineticId ?? null }) : c);
     set((state) => applyConsumptionChange(state, substanceId, (list) => list.map(patch), (all) => all.map(patch)));
   },
 

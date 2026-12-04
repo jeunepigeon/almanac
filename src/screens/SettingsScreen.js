@@ -21,6 +21,7 @@ import ExportWizard from '../components/ExportWizard';
 import ImportWizard from '../components/ImportWizard';
 import RestoreWizard from '../components/RestoreWizard';
 import NotifWizard from '../components/NotifWizard';
+import SourcesModal from '../components/SourcesModal';
 import ShareModal from '../components/ShareModal';
 import DonationsModal from '../components/DonationsModal';
 
@@ -137,6 +138,7 @@ export default function SettingsScreen() {
   const [notifOpen, setNotifOpen] = useState(false);
   const appLockEnabled = useStore((s) => s.appLockEnabled);
   const notifRules = useStore((s) => s.notifRules);
+  const [sourcesOpen, setSourcesOpen] = useState(false);   // 1.64 : avertissement et sources des cinétiques
   const lastNotifTap = useStore((s) => s.lastNotifTap);
   const lastBannerFlash = useStore((s) => s.lastBannerFlash);
   const substancesPageMounts = useStore((s) => s.substancesPageMounts);
@@ -389,6 +391,15 @@ export default function SettingsScreen() {
           {/* Cloche pleine dès qu'au moins une notification est active */}
           <MaterialCommunityIcons name={notifRules.length > 0 ? 'bell' : 'bell-outline'} size={20} color={theme.colors.text} style={styles.rowIcon} />
           <Text style={styles.rowLabel}>Gérer les notifications</Text>
+        </View>
+        <MaterialCommunityIcons name="chevron-right" size={20} color={theme.colors.textMuted} />
+      </TouchableOpacity>
+
+      {/* 1.64 : cinétiques — dans le même groupe que les notifications */}
+      <TouchableOpacity style={styles.row} onPress={() => setSourcesOpen(true)}>
+        <View style={styles.rowLeft}>
+          <MaterialCommunityIcons name="chart-bell-curve-cumulative" size={20} color={theme.colors.text} style={styles.rowIcon} />
+          <Text style={styles.rowLabel}>Cinétiques · sources</Text>
         </View>
         <MaterialCommunityIcons name="chevron-right" size={20} color={theme.colors.textMuted} />
       </TouchableOpacity>
@@ -655,6 +666,8 @@ export default function SettingsScreen() {
       />
 
       <NotifWizard visible={notifOpen} onClose={() => setNotifOpen(false)} />
+
+      <SourcesModal visible={sourcesOpen} onClose={() => setSourcesOpen(false)} />
 
       <InfoModal
         visible={wipeToastVisible}

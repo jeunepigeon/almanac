@@ -11,6 +11,7 @@ import DayDetailModal from '../components/DayDetailModal';
 import SubstancePicker from '../components/SubstancePicker';
 import LogConsumptionModal from '../components/LogConsumptionModal';
 import StatsView from '../components/StatsView';
+import KineticsPage from '../components/KineticsPage';
 import GlobalHistoryView from '../components/GlobalHistoryView';
 import ReorgBar from '../components/ReorgBar';
 import TopCounter from '../components/TopCounter';
@@ -18,13 +19,15 @@ import AnimatedTabs from '../components/AnimatedTabs';
 import { formatDayKey } from '../utils/dates';
 
 
-// 1.49 — Global en 3 pages du défilement principal (Liste · Calendrier · Recherche · Stats), comme les
+// 1.49 — Global en pages du défilement principal (Liste · Calendrier · Recherche · Stats · Cinétique),
+// comme les
 // onglets d'une substance. Ce module fournit les morceaux, placés par MainScreen :
 //  - header : onglets + petit compteur (fixes entre les 3 onglets, glissent seulement vers la liste) ;
 //  - calendar / history / stats : contenu de chaque page ;
 //  - modals (une seule fois) et reorgBar (réorganisation des compteurs, par-dessus les onglets).
 // activeTab : onglet affiché ; goTab(t) : aller à un onglet ; visited : pages déjà construites.
-const TAB_IDS = ['calendar', 'history', 'stats'];
+const TAB_IDS = ['calendar', 'history', 'stats', 'kinetics'];
+const TAB_LABELS = ['Calendrier', 'Recherche', 'Stats', 'Cinétique'];
 
 export function useGlobalPages({ activeTab, goTab, visited = {}, pos }) {
   const navigation = useNavigation();
@@ -99,7 +102,7 @@ export function useGlobalPages({ activeTab, goTab, visited = {}, pos }) {
   const header = (
     <View style={styles.headerBox}>
       {/* 1.51 : trait et couleurs qui suivent le doigt (même composant que les substances) */}
-      <AnimatedTabs pos={pos} dimmed={countersEditing} onPress={(i) => { requestCountersExit(); goTab(TAB_IDS[i]); }} />
+      <AnimatedTabs pos={pos} dimmed={countersEditing} labels={TAB_LABELS} onPress={(i) => { requestCountersExit(); goTab(TAB_IDS[i]); }} />
       {/* 1.46 : petit compteur sous les onglets (même disposition que la page d'une substance) */}
       <TopCounter label="Sobre de tout depuis" timestamp={lastGlobalTs} dimmed={countersEditing} noBorder={activeTab === 'stats'} />
     </View>
@@ -156,6 +159,11 @@ export function useGlobalPages({ activeTab, goTab, visited = {}, pos }) {
       />
     </View>
   ) : null), [visited.stats, consumptionsBySubstance, substancesById, navigation]);
+
+  // 1.64 : 4e page — toutes les substances sur le même axe
+  const kinetics = useMemo(() => (visited.kinetics ? (
+    <KineticsPage mode="global" />
+  ) : null), [visited.kinetics]);
 
   const modals = (
     <>
@@ -247,7 +255,7 @@ export function useGlobalPages({ activeTab, goTab, visited = {}, pos }) {
   // 1.46 : barre de réorganisation par-dessus les onglets (comme la page d'une substance)
   const reorgBar = countersEditing ? <ReorgBar onDone={requestCountersExit} /> : null;
 
-  return { header, calendar, history, stats, modals, reorgBar };
+  return { header, calendar, history, stats, kinetics, modals, reorgBar };
 }
 
 const styles = StyleSheet.create({

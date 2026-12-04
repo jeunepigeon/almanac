@@ -99,7 +99,7 @@ function csvParseLine(line) {
 // banners : couleurs des bandeaux « Sobre depuis » dans l'ordre (1.23) — section # BANNERS en fin de fichier
 // notifs (1.25) : section # NOTIFS (target,key,palier) — key = id de substance, couleur, ou vide pour « Toutes »
 // 1.48 : # CUSTOM (bandeaux personnalisés : id,name,sub_ids séparés par |) et # SETTINGS (banner_columns)
-function buildCsvPayload(substances, consumptions, banners = [], notifs = [], customBanners = [], bannerColumns = null) {
+function buildCsvPayload(substances, consumptions, banners = [], notifs = [], customBanners = [], bannerColumns = null, customKinetics = [], subKinetics = {}) {
   const subHeader = 'id,name,color,icon,created_at,archived,position';
   const subRows = substances.map((s) => [
     csvEscape(s.id), csvEscape(s.name), csvEscape(s.color), csvEscape(s.icon),
@@ -107,7 +107,7 @@ function buildCsvPayload(substances, consumptions, banners = [], notifs = [], cu
     csvEscape(s.position ?? 0),
   ].join(','));
 
-  const consHeader = 'id,substance_id,timestamp,dosage,notes,created_at';
+  const consHeader = 'id,substance_id,timestamp,dosage,notes,created_at,kinetic_id';
   // Accepte à la fois camelCase (c.substanceId, c.createdAt) et snake_case (c.substance_id, c.created_at)
   // → fix du bug où l'export sortait un bloc CONSUMPTIONS vide depuis 1.1.15.2.
   const consRows = consumptions.map((c) => [
@@ -117,6 +117,7 @@ function buildCsvPayload(substances, consumptions, banners = [], notifs = [], cu
     csvEscape(c.dosage),
     csvEscape(c.notes),
     csvEscape(c.createdAt ?? c.created_at),
+    csvEscape(c.kineticId ?? c.kinetic_id ?? ''),
   ].join(','));
 
   return [
@@ -135,6 +136,19 @@ function buildCsvPayload(substances, consumptions, banners = [], notifs = [], cu
     '',
     '# SETTINGS', 'key,value',
     ...(bannerColumns ? [['banner_columns', bannerColumns].join(',')] : []),
+    '',
+    // 1.64 : cinétiques personnalisées, puis leur rattachement aux substances
+    '# KINETICS', 'id,name,d,m,p,s,hl,elim,dose,unit,from',
+    ...customKinetics.map((k) => [
+      csvEscape(k.id), csvEscape(k.name), csvEscape(k.d), csvEscape(k.m), csvEscape(k.p),
+      csvEscape(k.s), csvEscape(k.hl), csvEscape(k.elim), csvEscape(k.dose), csvEscape(k.unit),
+      csvEscape(k.from ?? ''),
+    ].join(',')),
+    '',
+    '# SUBKINETICS', 'substance_id,kinetic_ids,fav',
+    ...Object.entries(subKinetics || {}).map(([sid, e]) => [
+      csvEscape(sid), csvEscape((e?.ids || []).join('|')), csvEscape(e?.fav ?? ''),
+    ].join(',')),
   ].join('\n');
 }
 
@@ -147,6 +161,8 @@ function parseCsvPayload(text) {
   const bannerRows = [];
   const notifs = [];
   const customBanners = [];
+  const customKinetics = [];
+  const subKinetics = {};
   let bannerColumns = null;
 
   for (const raw of lines) {
@@ -158,6 +174,8 @@ function parseCsvPayload(text) {
     if (line.startsWith('# NOTIFS')) { mode = 'notifs'; header = null; continue; }
     if (line.startsWith('# CUSTOM')) { mode = 'custom'; header = null; continue; }
     if (line.startsWith('# SETTINGS')) { mode = 'settings'; header = null; continue; }
+    if (line.startsWith('# KINETICS')) { mode = 'kin'; header = null; continue; }
+    if (line.startsWith('# SUBKINETICS')) { mode = 'subkin'; header = null; continue; }
     if (header === null) { header = csvParseLine(line); continue; }
     const fields = csvParseLine(line);
     const obj = {};
@@ -175,6 +193,7 @@ function parseCsvPayload(text) {
         timestamp: parseInt(obj.timestamp, 10),
         dosage: obj.dosage || null, notes: obj.notes || null,
         createdAt: parseInt(obj.created_at, 10),
+        kineticId: obj.kinetic_id || null,
       });
     } else if (mode === 'banners' && obj.color) {
       bannerRows.push({ color: obj.color, position: parseInt(obj.position, 10) || 0 });
@@ -182,6 +201,18 @@ function parseCsvPayload(text) {
       notifs.push({ target: obj.target, key: obj.key || null, palier: obj.palier });
     } else if (mode === 'custom' && obj.id && obj.name) {
       customBanners.push({ id: obj.id, name: obj.name, subIds: (obj.sub_ids || '').split('|').filter(Boolean) });
+    } else if (mode === 'kin' && obj.id && obj.name) {
+      const n = (v) => { const x = parseFloat(v); return Number.isFinite(x) ? x : 0; };
+      customKinetics.push({
+        id: obj.id, name: obj.name, d: n(obj.d), m: n(obj.m), p: n(obj.p), s: n(obj.s),
+        hl: n(obj.hl), elim: obj.elim === 'lin' ? 'lin' : 'exp',
+        dose: obj.dose ? n(obj.dose) : null, unit: obj.unit || '', from: obj.from || null,
+      });
+    } else if (mode === 'subkin' && obj.substance_id) {
+      subKinetics[obj.substance_id] = {
+        ids: (obj.kinetic_ids || '').split('|').filter(Boolean),
+        fav: obj.fav || null,
+      };
     } else if (mode === 'settings' && obj.key === 'banner_columns') {
       const v = parseInt(obj.value, 10);
       bannerColumns = v === 2 ? 2 : v === 1 ? 1 : null;
@@ -189,7 +220,7 @@ function parseCsvPayload(text) {
   }
   // Fichiers d'avant la 1.23 : pas de section → aucun bandeau
   const banners = bannerRows.sort((a, b) => a.position - b.position).map((b) => b.color);
-  return { substances, consumptions, banners, notifs, customBanners, bannerColumns };
+  return { substances, consumptions, banners, notifs, customBanners, bannerColumns, customKinetics, subKinetics };
 }
 
 // Convertit un Uint8Array en CryptoJS WordArray
@@ -213,8 +244,8 @@ async function randomWordArrayAsync(bytes) {
 }
 
 // Crée le contenu complet du fichier export chiffré.
-export async function buildExportFile(substances, consumptions, password, banners = [], notifs = [], customBanners = [], bannerColumns = null) {
-  const payload = buildCsvPayload(substances, consumptions, banners, notifs, customBanners, bannerColumns);
+export async function buildExportFile(substances, consumptions, password, banners = [], notifs = [], customBanners = [], bannerColumns = null, customKinetics = [], subKinetics = {}) {
+  const payload = buildCsvPayload(substances, consumptions, banners, notifs, customBanners, bannerColumns, customKinetics, subKinetics);
 
   const salt = await randomWordArrayAsync(SALT_BYTES);
   const iv = await randomWordArrayAsync(IV_BYTES);

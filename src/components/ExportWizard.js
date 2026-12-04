@@ -18,6 +18,8 @@ import {
   ActivityIndicator, BackHandler, Keyboard,
 } from 'react-native';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
+import Ionicons from '@expo/vector-icons/Ionicons';
+import { useStore } from '../store';
 import { theme } from '../theme';
 import PinField from './PinField';
 import SubCard from './SubCard';
@@ -39,6 +41,10 @@ function fmtBytes(n) {
 
 export default function ExportWizard({ visible, substances = [], statsById = {}, consumptions = [], banners = [], notifs = [], customBanners = [], bannerColumns = null, onClose }) {
   const [step, setStep] = useState('select');
+  // 1.64 : les cinétiques perso partent toutes (même inutilisées), avec une case pour les retirer
+  const customKinetics = useStore((s) => s.customKinetics);
+  const subKinetics = useStore((s) => s.subKinetics);
+  const [withKinetics, setWithKinetics] = useState(true);
   const [selected, setSelected] = useState({});
   const [pin, setPin] = useState('');
   const [pinConfirm, setPinConfirm] = useState('');
@@ -169,7 +175,12 @@ export default function ExportWizard({ visible, substances = [], statsById = {},
       subsCount = subs.length;
       // 1.48 : tous les bandeaux concernés (dont personnalisés) + disposition
       const kept = filterBannersForSubs(banners, subs, customBanners);
-      fileContent = await buildExportFile(subs, cons, pin, kept.banners, filterNotifsForSubs(notifs, subs, kept.banners), kept.customBanners, bannerColumns);
+      fileContent = await buildExportFile(
+        subs, cons, pin, kept.banners, filterNotifsForSubs(notifs, subs, kept.banners),
+        kept.customBanners, bannerColumns,
+        withKinetics ? customKinetics : [],
+        withKinetics ? Object.fromEntries(Object.entries(subKinetics).filter(([sid]) => selectedIds.has(sid))) : {}
+      );
     } catch (e) {
       fail(`Chiffrement impossible :\n${e.message || e}`);
       return;
@@ -235,6 +246,23 @@ export default function ExportWizard({ visible, substances = [], statsById = {},
                   />
                 ))}
               </ScrollView>
+              {customKinetics.length > 0 && (
+                <TouchableOpacity
+                  style={styles.kinRow}
+                  onPress={() => setWithKinetics((v) => !v)}
+                  activeOpacity={0.7}
+                >
+                  <Ionicons
+                    name={withKinetics ? 'checkbox' : 'square-outline'}
+                    size={18}
+                    color={withKinetics ? theme.colors.text : theme.colors.textMuted}
+                  />
+                  <Text style={styles.kinText}>
+                    Cinétiques personnalisées
+                    <Text style={styles.kinSub}>{`  ${customKinetics.length} · toutes, même inutilisées`}</Text>
+                  </Text>
+                </TouchableOpacity>
+              )}
               <View style={styles.actions}>
                 <TouchableOpacity onPress={onClose}><Text style={styles.cancelText}>Fermer</Text></TouchableOpacity>
                 <TouchableOpacity onPress={() => setStep('password')} disabled={noneSelected}>
@@ -365,6 +393,13 @@ const styles = StyleSheet.create({
     backgroundColor: theme.colors.background,
   },
   warningText: { flex: 1, color: theme.colors.textMuted, fontSize: theme.font.sizes.xs, lineHeight: 16 },
+  kinRow: {
+    flexDirection: 'row', alignItems: 'center', gap: theme.spacing.sm,
+    paddingVertical: theme.spacing.sm, marginTop: theme.spacing.xs,
+    borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: theme.colors.border,
+  },
+  kinText: { color: theme.colors.text, fontSize: theme.font.sizes.md, fontWeight: '300' },
+  kinSub: { color: theme.colors.textMuted, fontSize: theme.font.sizes.sm },
   actions: { flexDirection: 'row', justifyContent: 'flex-end', gap: theme.spacing.lg, marginTop: theme.spacing.md },
   cancelText: { color: theme.colors.textMuted, fontSize: theme.font.sizes.md, fontWeight: '400', paddingVertical: 4 },
   confirmText: { color: theme.colors.text, fontSize: theme.font.sizes.md, fontWeight: '600', paddingVertical: 4 },

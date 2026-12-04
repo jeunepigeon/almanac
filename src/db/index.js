@@ -73,6 +73,9 @@ export async function initDb() {
     }
   } catch (e) { /* ignore */ }
 
+  // Migration 1.64 : cinétique attachée à une prise ('base:<id>' | 'custom:<id>' | NULL)
+  try { await db.execAsync('ALTER TABLE consumptions ADD COLUMN kinetic_id TEXT'); } catch (e) { /* déjà présente */ }
+
   // Migration : ajoute la colonne position si elle n'existe pas
   try {
     await db.execAsync('ALTER TABLE substances ADD COLUMN position INTEGER NOT NULL DEFAULT 0');
@@ -197,24 +200,24 @@ function normalizeDosage(d) {
   return Number.isFinite(n) ? n : null;
 }
 
-export async function dbCreateConsumption({ substanceId, timestamp, dosage, notes }) {
+export async function dbCreateConsumption({ substanceId, timestamp, dosage, notes, kineticId }) {
   const db = await getDb();
   const id = uuid();
   const createdAt = Date.now();
   const normDosage = normalizeDosage(dosage);
   await db.runAsync(
-    'INSERT INTO consumptions (id, substance_id, timestamp, dosage, notes, created_at) VALUES (?, ?, ?, ?, ?, ?)',
-    [id, substanceId, timestamp, normDosage, notes ?? null, createdAt]
+    'INSERT INTO consumptions (id, substance_id, timestamp, dosage, notes, created_at, kinetic_id) VALUES (?, ?, ?, ?, ?, ?, ?)',
+    [id, substanceId, timestamp, normDosage, notes ?? null, createdAt, kineticId ?? null]
   );
-  return { id, substanceId, timestamp, dosage: normDosage, notes: notes ?? null, createdAt };
+  return { id, substanceId, timestamp, dosage: normDosage, notes: notes ?? null, createdAt, kineticId: kineticId ?? null };
 }
 
-export async function dbUpdateConsumption(id, { timestamp, dosage, notes }) {
+export async function dbUpdateConsumption(id, { timestamp, dosage, notes, kineticId }) {
   const db = await getDb();
   const normDosage = normalizeDosage(dosage);
   await db.runAsync(
-    'UPDATE consumptions SET timestamp = ?, dosage = ?, notes = ? WHERE id = ?',
-    [timestamp, normDosage, notes ?? null, id]
+    'UPDATE consumptions SET timestamp = ?, dosage = ?, notes = ?, kinetic_id = ? WHERE id = ?',
+    [timestamp, normDosage, notes ?? null, kineticId ?? null, id]
   );
 }
 
@@ -280,12 +283,13 @@ function rowToConsumption(row) {
     dosage: normalizeDosage(row.dosage),
     notes: row.notes,
     createdAt: row.created_at,
+    kineticId: row.kinetic_id ?? null,
   };
 }
 
 // Import en batch via une seule transaction (bien plus rapide).
 // substances : array { id, name, color, icon, createdAt, archived }
-// consumptions : array { id, substanceId, timestamp, dosage, notes, createdAt }
+// consumptions : array { id, substanceId, timestamp, dosage, notes, createdAt, kineticId }
 export async function dbImportBatch(substances, consumptions) {
   const db = await getDb();
 
@@ -305,8 +309,8 @@ export async function dbImportBatch(substances, consumptions) {
     await db.withTransactionAsync(async () => {
       for (const c of chunk) {
         await db.runAsync(
-          'INSERT OR IGNORE INTO consumptions (id, substance_id, timestamp, dosage, notes, created_at) VALUES (?, ?, ?, ?, ?, ?)',
-          [c.id, c.substanceId, c.timestamp, normalizeDosage(c.dosage), c.notes ?? null, c.createdAt ?? c.timestamp]
+          'INSERT OR IGNORE INTO consumptions (id, substance_id, timestamp, dosage, notes, created_at, kinetic_id) VALUES (?, ?, ?, ?, ?, ?, ?)',
+          [c.id, c.substanceId, c.timestamp, normalizeDosage(c.dosage), c.notes ?? null, c.createdAt ?? c.timestamp, c.kineticId ?? null]
         );
       }
     });
@@ -386,8 +390,8 @@ export async function dbInsertConsumptionsBatch(list, onChunk) {
     await db.withTransactionAsync(async () => {
       for (const c of chunk) {
         await db.runAsync(
-          'INSERT OR IGNORE INTO consumptions (id, substance_id, timestamp, dosage, notes, created_at) VALUES (?, ?, ?, ?, ?, ?)',
-          [c.id, c.substanceId, c.timestamp, normalizeDosage(c.dosage), c.notes ?? null, c.createdAt ?? Date.now()]
+          'INSERT OR IGNORE INTO consumptions (id, substance_id, timestamp, dosage, notes, created_at, kinetic_id) VALUES (?, ?, ?, ?, ?, ?, ?)',
+          [c.id, c.substanceId, c.timestamp, normalizeDosage(c.dosage), c.notes ?? null, c.createdAt ?? Date.now(), c.kineticId ?? null]
         );
       }
     });
@@ -395,10 +399,10 @@ export async function dbInsertConsumptionsBatch(list, onChunk) {
   }
 }
 
-export async function dbInsertConsumptionRaw({ id, substanceId, timestamp, dosage, notes, createdAt }) {
+export async function dbInsertConsumptionRaw({ id, substanceId, timestamp, dosage, notes, createdAt, kineticId }) {
   const db = await getDb();
   await db.runAsync(
-    'INSERT OR IGNORE INTO consumptions (id, substance_id, timestamp, dosage, notes, created_at) VALUES (?, ?, ?, ?, ?, ?)',
-    [id, substanceId, timestamp, dosage ?? null, notes ?? null, createdAt ?? Date.now()]
+    'INSERT OR IGNORE INTO consumptions (id, substance_id, timestamp, dosage, notes, created_at, kinetic_id) VALUES (?, ?, ?, ?, ?, ?, ?)',
+    [id, substanceId, timestamp, dosage ?? null, notes ?? null, createdAt ?? Date.now(), kineticId ?? null]
   );
 }
