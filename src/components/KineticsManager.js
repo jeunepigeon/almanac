@@ -7,7 +7,7 @@
 // Les fenêtres filles sont posées à côté de celle-ci, jamais dedans : sur Android, une fenêtre
 // imbriquée dans une autre s'affiche mal. Et pas de Pressable autour de la carte : il captait le
 // glissement et la liste ne défilait pas. On ferme par le bouton et par le retour Android.
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   Modal, View, Text, TextInput, TouchableOpacity, StyleSheet, ScrollView, FlatList,
 } from 'react-native';
@@ -24,6 +24,8 @@ import haptics from '../utils/haptics';
 
 const norm = (s) => (s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 
+const JAUNE = '#FEC107';   // l'étoile de la favorite est jaune, pas à la couleur de la substance
+
 // Libellé d'une cinétique accolée : nom perso, ou « Substance · Voie » pour une cinétique de base
 function libelle(kid, k) {
   if (!k) return 'Cinétique introuvable';
@@ -31,7 +33,7 @@ function libelle(kid, k) {
   return `${k.sub} · ${ROUTE_LABELS[k.route] || k.route}`;
 }
 
-export default function KineticsManager({ visible, substance, onClose }) {
+export default function KineticsManager({ visible, substance, ouvrirBase = false, onClose }) {
   const subId = substance?.id;
   const color = substance?.color || theme.colors.text;
   const customKinetics = useStore((s) => s.customKinetics);
@@ -46,6 +48,8 @@ export default function KineticsManager({ visible, substance, onClose }) {
 
   const entry = subKinetics[subId] || { ids: [], fav: null };
   const [baseOpen, setBaseOpen] = useState(false);
+  // Depuis l'onglet vide, on saute la liste et on arrive directement sur la base
+  useEffect(() => { if (visible && ouvrirBase) setBaseOpen(true); }, [visible, ouvrirBase]);
   const [menu, setMenu] = useState(null);      // kid dont le menu ⋯ est ouvert
   const [editor, setEditor] = useState(null);  // { mode, kid, initial, titre }
   const [suppr, setSuppr] = useState(null);    // { kid, label, used }
@@ -101,7 +105,7 @@ export default function KineticsManager({ visible, substance, onClose }) {
                     <MaterialCommunityIcons
                       name={entry.fav === kid ? 'star' : 'star-outline'}
                       size={18}
-                      color={entry.fav === kid ? color : theme.colors.textFaint}
+                      color={entry.fav === kid ? JAUNE : theme.colors.textFaint}
                     />
                   </TouchableOpacity>
                   <View style={{ flex: 1 }}>
@@ -207,7 +211,10 @@ export default function KineticsManager({ visible, substance, onClose }) {
         onConfirm={() => {
           if (suppr?.kid.startsWith('custom:')) removeCustomKinetic(suppr.kid.slice(7));
           else detachKinetic(subId, suppr.kid);
+          // Plus rien d'accolé : la liste n'a plus de raison d'être, on revient à l'onglet
+          const restantes = entry.ids.filter((x) => x !== suppr.kid).length;
           setSuppr(null);
+          if (restantes === 0) onClose?.();
         }}
       />
     </>
@@ -257,7 +264,7 @@ function BaseKinetics({ visible, color, dejaLa = [], customKinetics = [], onChoi
           </TouchableOpacity>
 
           <FlatList
-            style={{ maxHeight: 420 }}
+            style={styles.baseListe}
             data={data}
             keyExtractor={(e) => e.kid}
             keyboardShouldPersistTaps="handled"
@@ -319,6 +326,8 @@ const styles = StyleSheet.create({
     paddingVertical: 12, marginTop: theme.spacing.md,
   },
   primaryText: { color: theme.colors.background, fontSize: theme.font.sizes.md, fontWeight: '500', letterSpacing: 1, textTransform: 'uppercase' },
+  // Hauteur fixe : la fenêtre ne doit pas se rétrécir quand la recherche filtre
+  baseListe: { height: 420 },
   rechercheBox: { flexDirection: 'row', alignItems: 'center', gap: theme.spacing.sm, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: theme.colors.border, marginBottom: theme.spacing.sm },
   recherche: { flex: 1, color: theme.colors.text, fontSize: theme.font.sizes.md, fontWeight: '300', paddingVertical: theme.spacing.sm },
   actions: { flexDirection: 'row', justifyContent: 'flex-end', marginTop: theme.spacing.sm },

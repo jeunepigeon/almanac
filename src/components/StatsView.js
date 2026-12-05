@@ -498,7 +498,6 @@ export default function StatsView({
                           value={it.count}
                           color={it.color}
                           teinte={it.color}
-                          gros={it.kind === 'cat'}
                           checked={catChecked(it)}
                           onToggle={() => toggleCat(it)}
                         />
@@ -602,30 +601,29 @@ function Metric({ value, label }) {
 }
 
 // 1.63 : nom d'une catégorie = ses substances séparées par « • », à sa couleur (comme le + des bandeaux)
-// 1.65 : une catégorie se lit « gros point + substances concernées », sans le mot « Catégorie ».
-// Les noms passent à la ligne quand il y en a beaucoup, la ligne grandit.
+// 1.66 : une catégorie n'a pas de nom. Elle se lit à sa couleur et au nombre de points :
+// un point par substance du groupe, donc trois points pour trois substances.
 function CatLabel({ names, color, on }) {
   return (
-    <Text style={[styles.pieCheckboxLabel, { color: on ? color : theme.colors.textFaint }]}>
+    <View style={styles.pieCatDots}>
       {names.map((n, i) => (
-        <Text key={`${n}-${i}`}>
-          {i > 0 && <Text style={styles.catSep}>{' · '}</Text>}
-          {n}
-        </Text>
+        <View
+          key={`${n}-${i}`}
+          style={[styles.pieCatDot, { backgroundColor: on ? color : theme.colors.textFaint }]}
+        />
       ))}
-    </Text>
+    </View>
   );
 }
 
 // 1.65 : plus de petite pastille devant un nom de substance — la couleur est portée par la case
-// et par le texte. Seules les catégories gardent un gros point, qui les distingue d'une substance.
-function PieCheckbox({ label, value, color, checked, onToggle, gros = false, teinte = null }) {
+// et par le texte. Une catégorie, elle, n'affiche que ses points (voir CatLabel).
+function PieCheckbox({ label, value, color, checked, onToggle, teinte = null }) {
   return (
     <Pressable onPress={onToggle} style={styles.pieCheckboxRow}>
       <View style={[styles.pieCheckboxBox, checked && { backgroundColor: color, borderColor: color }]}>
         {checked && <Ionicons name="checkmark" size={10} color="#fff" />}
       </View>
-      {gros && <View style={[styles.pieCatDot, { backgroundColor: checked ? color : theme.colors.textFaint }]} />}
       {typeof label === 'string'
         ? (
           <Text
@@ -682,7 +680,8 @@ const styles = StyleSheet.create({
   pieCheckboxList: { paddingLeft: theme.spacing.sm, gap: 4 },
   pieCheckboxRow: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingVertical: 3 },
   pieCheckboxBox: { width: 14, height: 14, borderRadius: 3, borderWidth: 1, borderColor: theme.colors.textMuted, justifyContent: 'center', alignItems: 'center' },
-  pieCatDot: { width: 11, height: 11, borderRadius: 5.5 },
+  pieCatDots: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 5 },
+  pieCatDot: { width: 7, height: 7, borderRadius: 3.5 },
   pieSep: { height: StyleSheet.hairlineWidth, backgroundColor: theme.colors.border, marginVertical: 5 },
   pieCheckboxLabel: { flex: 1, color: theme.colors.text, fontSize: 11, fontWeight: '300' },
   pieCheckboxLabelOff: { color: theme.colors.textFaint },

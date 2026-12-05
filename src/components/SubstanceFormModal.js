@@ -180,7 +180,12 @@ export default function SubstanceFormModal({
             {showIcon && (
               <>
                 <Text style={styles.fieldLabel}>Icône</Text>
-                <View style={styles.iconGridStatic}>
+                <View
+                  style={[
+                    styles.iconGridStatic,
+                    { aspectRatio: (bigGrid ? 5 : 8) / Math.ceil(ICONS.length / (bigGrid ? 5 : 8)) },
+                  ]}
+                >
                   {grillePrete && ICONS.map((entry) => {
                     const selected = entry.id === iconId;
                     return (
