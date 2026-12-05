@@ -27,7 +27,7 @@ import { formatDayKey } from '../utils/dates';
 //  - modals (une seule fois) et reorgBar (réorganisation des compteurs, par-dessus les onglets).
 // activeTab : onglet affiché ; goTab(t) : aller à un onglet ; visited : pages déjà construites.
 const TAB_IDS = ['calendar', 'history', 'stats', 'kinetics'];
-const TAB_LABELS = ['Calendrier', 'Recherche', 'Stats', 'Cinétique'];
+const TAB_LABELS = ['Calendrier', 'Recherche', 'Stats', 'Cinétiques'];
 
 export function useGlobalPages({ activeTab, goTab, visited = {}, pos }) {
   const navigation = useNavigation();

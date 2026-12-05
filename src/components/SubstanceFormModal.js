@@ -36,6 +36,9 @@ export default function SubstanceFormModal({
   const [name, setName] = useState('');
   const [colorIndex, setColorIndex] = useState(0);
   const [iconId, setIconId] = useState(DEFAULT_ICON_ID);
+  // 1.65 : la grille fait 40 icônes vectorielles. Les monter en même temps que la fenêtre
+  // retardait son apparition d'un bon moment ; on affiche la carte d'abord, la grille juste après.
+  const [grillePrete, setGrillePrete] = useState(false);
   const nameRef = useRef(null);
 
   // 1.33 : « Renommer » / création → curseur dans le champ ET clavier ouvert.
@@ -75,6 +78,7 @@ export default function SubstanceFormModal({
         setColorIndex(0);
         setIconId(DEFAULT_ICON_ID); // création : le point, en tête de liste et présélectionné (1.25)
       }
+      setGrillePrete(false);
     }
   }, [visible, initial]);
 
@@ -124,7 +128,11 @@ export default function SubstanceFormModal({
       transparent
       animationType="fade"
       onRequestClose={onClose}
-      onShow={focusName}
+      onShow={() => {
+        focusName();
+        // laisse la fenêtre s'afficher, puis monte la grille
+        requestAnimationFrame(() => setGrillePrete(true));
+      }}
     >
       <Pressable style={styles.backdrop} onPress={onClose}>
         <KeyboardAvoidingView
@@ -173,7 +181,7 @@ export default function SubstanceFormModal({
               <>
                 <Text style={styles.fieldLabel}>Icône</Text>
                 <View style={styles.iconGridStatic}>
-                  {ICONS.map((entry) => {
+                  {grillePrete && ICONS.map((entry) => {
                     const selected = entry.id === iconId;
                     return (
                       <View key={entry.id} style={[styles.iconCell, bigGrid && styles.iconCellBig]}>

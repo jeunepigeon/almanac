@@ -224,7 +224,9 @@ export const useStore = create((set, get) => ({
   attachKinetic: (subId, kid) => {
     const e = get().subKinetics[subId] || { ids: [], fav: null };
     if (e.ids.includes(kid)) return;
-    get().saveSubKinetics({ ...get().subKinetics, [subId]: { ...e, ids: [...e.ids, kid] } });
+    // 1.65 : la première accolée devient la favorite, sinon une prise n'en reçoit aucune
+    const fav = e.fav || (e.ids.length === 0 ? kid : null);
+    get().saveSubKinetics({ ...get().subKinetics, [subId]: { ids: [...e.ids, kid], fav } });
   },
   detachKinetic: (subId, kid) => {
     const e = get().subKinetics[subId];

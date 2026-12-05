@@ -3,7 +3,8 @@ import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { theme } from '../theme';
 
 // Bottom-sheet style action menu.
-// items : [{ id, label, icon?, destructive?, onPress }]
+// items : [{ id, label, icon?, destructive?, onPress, disabled?, reason? }]
+// disabled : entrée visible mais inerte ; reason s'affiche dessous pour dire pourquoi (1.65)
 export default function ActionSheet({ visible, title, items, onClose }) {
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
@@ -24,7 +25,10 @@ export default function ActionSheet({ visible, title, items, onClose }) {
                   styles.item,
                   i === items.length - 1 && styles.itemLast,
                 ]}
+                disabled={!!item.disabled}
+                activeOpacity={item.disabled ? 1 : 0.7}
                 onPress={() => {
+                  if (item.disabled) return;
                   onClose();
                   setTimeout(() => item.onPress?.(), 50);
                 }}
@@ -33,18 +37,25 @@ export default function ActionSheet({ visible, title, items, onClose }) {
                   <MaterialCommunityIcons
                     name={item.icon}
                     size={18}
-                    color={item.destructive ? theme.colors.danger : theme.colors.text}
+                    color={item.disabled ? theme.colors.textFaint
+                      : (item.destructive ? theme.colors.danger : theme.colors.text)}
                     style={{ marginRight: theme.spacing.md }}
                   />
                 ) : null}
-                <Text
-                  style={[
-                    styles.itemLabel,
-                    item.destructive && { color: theme.colors.danger },
-                  ]}
-                >
-                  {item.label}
-                </Text>
+                <View style={{ flex: 1 }}>
+                  <Text
+                    style={[
+                      styles.itemLabel,
+                      item.destructive && { color: theme.colors.danger },
+                      item.disabled && { color: theme.colors.textFaint },
+                    ]}
+                  >
+                    {item.label}
+                  </Text>
+                  {item.disabled && item.reason ? (
+                    <Text style={styles.itemReason}>{item.reason}</Text>
+                  ) : null}
+                </View>
               </TouchableOpacity>
             ))}
           </Pressable>
@@ -98,6 +109,7 @@ const styles = StyleSheet.create({
   itemLast: {
     borderBottomWidth: 0,
   },
+  itemReason: { color: theme.colors.textFaint, fontSize: theme.font.sizes.xs, fontWeight: '300', marginTop: 1 },
   itemLabel: {
     color: theme.colors.text,
     fontSize: theme.font.sizes.md,

@@ -1,7 +1,8 @@
-// 4e onglet « Cinétique » (1.64) — pour une substance ou pour Global.
-// La courbe, le choix de la fenêtre, puis une ligne qui ouvre les cinétiques accolées.
-// Sur Global, toutes les substances sont sur le même axe : l'alcool, dont la dose de référence est
-// un verre, y monte donc très haut par rapport au reste.
+// Onglet « Cinétique » d'une substance, « Cinétiques » sur Global (1.65).
+// La courbe, un « i » discret en haut à droite pour l'avertissement et les sources, le choix de la
+// fenêtre, puis l'accès aux cinétiques. Sans aucune cinétique associée, ni échelle de temps ni
+// ligne à chevron : juste le message et, sur une substance, le bouton pour en ajouter une.
+// Sur Global toutes les substances sont sur le même axe.
 import { useMemo, useState } from 'react';
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity } from 'react-native';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
@@ -32,12 +33,10 @@ export default function KineticsPage({ mode = 'substance', substance = null }) {
     return m;
   }, [substances]);
 
-  // On ne garde que ce qui peut encore apparaître dans la fenêtre : la courbe la plus longue
-  // du jeu borne la remontée dans le passé.
+  // On ne garde que ce qui peut encore apparaître dans la fenêtre : une prise sans cinétique ne
+  // trace rien, le graphe n'est pas rétroactif.
   const prises = useMemo(() => {
-    const brut = mode === 'substance'
-      ? (consumptionsBySub[substance?.id] || [])
-      : allConsumptions;
+    const brut = mode === 'substance' ? (consumptionsBySub[substance?.id] || []) : allConsumptions;
     const now = Date.now();
     const debut = now - (fenetreH * H_MS * 3) / 4;
     const out = [];
@@ -48,7 +47,6 @@ export default function KineticsPage({ mode = 'substance', substance = null }) {
       if (c.timestamp > now + (fenetreH * H_MS) / 4) continue;
       out.push({
         timestamp: c.timestamp,
-        dosage: c.dosage != null ? parseFloat(c.dosage) : null,
         k,
         color: mode === 'substance' ? substance?.color : couleurPar[c.substanceId],
       });
@@ -59,44 +57,61 @@ export default function KineticsPage({ mode = 'substance', substance = null }) {
   const nbAccolees = mode === 'substance'
     ? (subKinetics[substance?.id]?.ids.length || 0)
     : substances.reduce((n, s) => n + (subKinetics[s.id]?.ids.length || 0), 0);
+  const aucune = nbAccolees === 0;
 
   const color = mode === 'substance' ? (substance?.color || theme.colors.text) : theme.colors.text;
 
   return (
     <ScrollView style={styles.fill} contentContainerStyle={styles.content}>
-      <KineticChart prises={prises} fenetreH={fenetreH} color={color} />
-
-      {prises.length === 0 && (
-        <Text style={styles.aide}>
-          {nbAccolees === 0
-            ? 'Aucune cinétique n’est associée. Une prise ne trace une courbe qu’avec une cinétique.'
-            : 'Aucune prise sur la période.'}
-        </Text>
-      )}
-
-      <View style={styles.fenetres}>
-        {FENETRES.map((f) => (
-          <TouchableOpacity
-            key={f.h}
-            onPress={() => setFenetreH(f.h)}
-            style={[styles.fen, fenetreH === f.h && { borderColor: color }]}
-            activeOpacity={0.7}
-          >
-            <Text style={[styles.fenTxt, fenetreH === f.h && { color: theme.colors.text }]}>{f.label}</Text>
-          </TouchableOpacity>
-        ))}
+      <View style={styles.graphWrap}>
+        {!aucune && <KineticChart prises={prises} fenetreH={fenetreH} color={color} />}
+        <TouchableOpacity
+          onPress={() => setSourcesOpen(true)}
+          style={styles.info}
+          hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+        >
+          <MaterialCommunityIcons name="information-outline" size={16} color={theme.colors.textFaint} />
+        </TouchableOpacity>
       </View>
 
-      {mode === 'substance' ? (
-        <TouchableOpacity style={styles.ligne} onPress={() => setListeOpen(true)} activeOpacity={0.7}>
-          <Text style={styles.ligneTxt}>Cinétiques</Text>
-          <View style={styles.ligneDroite}>
-            <Text style={styles.ligneVal}>{nbAccolees}</Text>
-            <MaterialCommunityIcons name="chevron-right" size={20} color={theme.colors.textMuted} />
-          </View>
-        </TouchableOpacity>
+      {aucune ? (
+        <Text style={styles.aide}>
+          {mode === 'substance'
+            ? 'Aucune cinétique associée. Une prise ne trace une courbe qu’avec une cinétique.'
+            : 'Aucune cinétique associée. Les cinétiques s’ajoutent depuis une substance.'}
+        </Text>
       ) : (
-        // Sur Global, la ligne mène aux cinétiques d'une substance : on choisit laquelle
+        <>
+          {prises.length === 0 && (
+            <Text style={styles.aide}>Aucune prise sur la période.</Text>
+          )}
+          <View style={styles.fenetres}>
+            {FENETRES.map((f) => (
+              <TouchableOpacity
+                key={f.h}
+                onPress={() => setFenetreH(f.h)}
+                style={[styles.fen, fenetreH === f.h && { borderColor: color }]}
+                activeOpacity={0.7}
+              >
+                <Text style={[styles.fenTxt, fenetreH === f.h && { color: theme.colors.text }]}>{f.label}</Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+        </>
+      )}
+
+      {mode === 'substance' ? (
+        aucune ? null : (
+          <TouchableOpacity style={styles.ligne} onPress={() => setListeOpen(true)} activeOpacity={0.7}>
+            <Text style={styles.ligneTxt}>Cinétiques</Text>
+            <View style={styles.ligneDroite}>
+              <Text style={styles.ligneVal}>{nbAccolees}</Text>
+              <MaterialCommunityIcons name="chevron-right" size={20} color={theme.colors.textMuted} />
+            </View>
+          </TouchableOpacity>
+        )
+      ) : (
+        // Sur Global, une ligne par substance mène à ses cinétiques
         substances.map((s) => (
           <TouchableOpacity
             key={s.id}
@@ -106,7 +121,11 @@ export default function KineticsPage({ mode = 'substance', substance = null }) {
           >
             <Text style={styles.ligneTxt} numberOfLines={1}>{s.name}</Text>
             <View style={styles.ligneDroite}>
-              <Text style={[styles.ligneVal, { color: subKinetics[s.id]?.ids.length ? theme.colors.text : theme.colors.textFaint }]}>
+              <Text style={[
+                styles.ligneVal,
+                { color: subKinetics[s.id]?.ids.length ? theme.colors.text : theme.colors.textFaint },
+              ]}
+              >
                 {subKinetics[s.id]?.ids.length || 0}
               </Text>
               <MaterialCommunityIcons name="chevron-right" size={20} color={theme.colors.textMuted} />
@@ -115,15 +134,11 @@ export default function KineticsPage({ mode = 'substance', substance = null }) {
         ))
       )}
 
-      <TouchableOpacity style={styles.ligne} onPress={() => setSourcesOpen(true)} activeOpacity={0.7}>
-        <Text style={styles.ligneTxt}>Sources et avertissement</Text>
-        <MaterialCommunityIcons name="chevron-right" size={20} color={theme.colors.textMuted} />
-      </TouchableOpacity>
-
-      <Text style={styles.disclaimer}>
-        Ordres de grandeur à titre d&apos;information. La courbe représente la cinétique, pas
-        l&apos;effet ressenti, et ne dit pas à quel moment une prise est sans risque.
-      </Text>
+      {mode === 'substance' && aucune && (
+        <TouchableOpacity style={styles.primary} onPress={() => setListeOpen(true)} activeOpacity={0.8}>
+          <Text style={styles.primaryText}>Ajouter une cinétique</Text>
+        </TouchableOpacity>
+      )}
 
       <KineticsManager
         visible={listeOpen}
@@ -138,6 +153,8 @@ export default function KineticsPage({ mode = 'substance', substance = null }) {
 const styles = StyleSheet.create({
   fill: { flex: 1 },
   content: { padding: theme.spacing.md, paddingBottom: theme.spacing.xl * 2 },
+  graphWrap: { position: 'relative' },
+  info: { position: 'absolute', top: -2, right: -2, padding: 2 },
   aide: { color: theme.colors.textFaint, fontSize: theme.font.sizes.sm, fontWeight: '300', lineHeight: 18, marginTop: theme.spacing.sm },
   fenetres: { flexDirection: 'row', flexWrap: 'wrap', gap: theme.spacing.sm, marginTop: theme.spacing.md, marginBottom: theme.spacing.sm },
   fen: { paddingHorizontal: theme.spacing.sm, paddingVertical: 5, borderRadius: 999, borderWidth: StyleSheet.hairlineWidth, borderColor: theme.colors.border },
@@ -146,5 +163,9 @@ const styles = StyleSheet.create({
   ligneTxt: { color: theme.colors.text, fontSize: theme.font.sizes.md, fontWeight: '300', flex: 1 },
   ligneDroite: { flexDirection: 'row', alignItems: 'center', gap: theme.spacing.xs },
   ligneVal: { color: theme.colors.textMuted, fontSize: theme.font.sizes.md, fontWeight: '300' },
-  disclaimer: { color: theme.colors.textFaint, fontSize: theme.font.sizes.xs, fontWeight: '300', lineHeight: 15, marginTop: theme.spacing.md, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: theme.colors.border, paddingTop: theme.spacing.md },
+  primary: {
+    alignSelf: 'stretch', alignItems: 'center', justifyContent: 'center',
+    backgroundColor: theme.colors.text, borderRadius: 8, paddingVertical: 12, marginTop: theme.spacing.md,
+  },
+  primaryText: { color: theme.colors.background, fontSize: theme.font.sizes.md, fontWeight: '500', letterSpacing: 1, textTransform: 'uppercase' },
 });

@@ -168,7 +168,10 @@ export default function StatsView({
       if (!it) { it = byCat[cat.id] = { kind: 'cat', id: cat.id, color: cat.color, names: cat.names, count: 0, subIds: cat.subIds, counts: {} }; items.push(it); }
       it.count += b.count; it.counts[b.substance.id] = b.count;
     }
-    return items.sort((a, b) => a.color.localeCompare(b.color));
+    // 1.65 : catégories en premier, puis les substances de couleur unique
+    return items.sort((a, b) => (
+      a.kind === b.kind ? a.color.localeCompare(b.color) : (a.kind === 'cat' ? -1 : 1)
+    ));
   }, [catMode, globalStats, catOf]);
 
   const catChecked = (it) => !!pieSelection && it.subIds.some((id) => pieSelection[id] !== false);
@@ -481,19 +484,28 @@ export default function StatsView({
                     <PieCheckbox id="sobres" label="Jours sobres" value={globalStats.jourssobresEntry.count} color={theme.colors.textFaint} checked={!!pieSelection.sobres} onToggle={() => togglePieItem('sobres')} />
                   )}
                   {catMode
-                    ? catItems.map((it) => (
-                      <PieCheckbox
-                        key={it.id}
-                        id={it.id}
-                        label={it.kind === 'cat' ? <CatLabel names={it.names} color={it.color} on={catChecked(it)} /> : it.label}
-                        value={it.count}
-                        color={it.color}
-                        checked={catChecked(it)}
-                        onToggle={() => toggleCat(it)}
-                      />
+                    ? catItems.map((it, i) => (
+                      <View key={it.id}>
+                        {/* filet entre le bloc des catégories et les substances de couleur unique */}
+                        {it.kind === 'sub' && i > 0 && catItems[i - 1].kind === 'cat' && (
+                          <View style={styles.pieSep} />
+                        )}
+                        <PieCheckbox
+                          id={it.id}
+                          label={it.kind === 'cat'
+                            ? <CatLabel names={it.names} color={it.color} on={catChecked(it)} />
+                            : it.label}
+                          value={it.count}
+                          color={it.color}
+                          teinte={it.color}
+                          gros={it.kind === 'cat'}
+                          checked={catChecked(it)}
+                          onToggle={() => toggleCat(it)}
+                        />
+                      </View>
                     ))
                     : sortedBreakdown.map((b) => (
-                      <PieCheckbox key={b.substance.id} id={b.substance.id} label={b.substance.name} value={b.count} color={b.substance.color} checked={!!pieSelection[b.substance.id]} onToggle={() => togglePieItem(b.substance.id)} />
+                      <PieCheckbox key={b.substance.id} id={b.substance.id} label={b.substance.name} value={b.count} color={b.substance.color} teinte={b.substance.color} checked={!!pieSelection[b.substance.id]} onToggle={() => togglePieItem(b.substance.id)} />
                     ))}
                 </View>
               </View>
@@ -508,7 +520,7 @@ export default function StatsView({
                 <Text style={styles.infoText}>
                   Chaque tranche représente un nombre de <Text style={styles.infoEmphasis}>jours</Text> sur la période.{'\n\n'}
                   Décocher une substance l'exclut aussi du timeline et des autres graphiques.{'\n\n'}
-                  <Text style={styles.infoEmphasis}>Catégories</Text> = substances de même couleur regroupées (à partir de 2), jours cumulés.{'\n\n'}
+                  <Text style={styles.infoEmphasis}>Catégories</Text> = substances de même couleur regroupées (à partir de 2), jours cumulés. Une couleur portée par une seule substance reste listée à part, sous le filet.{'\n\n'}
                   <Text style={styles.infoEmphasis}>Jours sobres</Text> = jours sans aucune consommation.
                 </Text>
                 <TouchableOpacity onPress={() => setInfoVisible(false)} style={styles.infoClose}>
@@ -590,13 +602,14 @@ function Metric({ value, label }) {
 }
 
 // 1.63 : nom d'une catégorie = ses substances séparées par « • », à sa couleur (comme le + des bandeaux)
+// 1.65 : une catégorie se lit « gros point + substances concernées », sans le mot « Catégorie ».
+// Les noms passent à la ligne quand il y en a beaucoup, la ligne grandit.
 function CatLabel({ names, color, on }) {
   return (
-    <Text style={[styles.pieCheckboxLabel, { color: on ? color : theme.colors.textFaint }]} numberOfLines={2}>
+    <Text style={[styles.pieCheckboxLabel, { color: on ? color : theme.colors.textFaint }]}>
       {names.map((n, i) => (
         <Text key={`${n}-${i}`}>
-          {i > 0 ? ' ' : ''}
-          {i > 0 && <Text style={styles.catSep}>{'•\u00A0'}</Text>}
+          {i > 0 && <Text style={styles.catSep}>{' · '}</Text>}
           {n}
         </Text>
       ))}
@@ -604,17 +617,30 @@ function CatLabel({ names, color, on }) {
   );
 }
 
-function PieCheckbox({ label, value, color, checked, onToggle }) {
+// 1.65 : plus de petite pastille devant un nom de substance — la couleur est portée par la case
+// et par le texte. Seules les catégories gardent un gros point, qui les distingue d'une substance.
+function PieCheckbox({ label, value, color, checked, onToggle, gros = false, teinte = null }) {
   return (
     <Pressable onPress={onToggle} style={styles.pieCheckboxRow}>
       <View style={[styles.pieCheckboxBox, checked && { backgroundColor: color, borderColor: color }]}>
         {checked && <Ionicons name="checkmark" size={10} color="#fff" />}
       </View>
-      <View style={[styles.pieCheckboxDot, { backgroundColor: color }]} />
+      {gros && <View style={[styles.pieCatDot, { backgroundColor: checked ? color : theme.colors.textFaint }]} />}
       {typeof label === 'string'
-        ? <Text style={[styles.pieCheckboxLabel, !checked && styles.pieCheckboxLabelOff]} numberOfLines={1}>{label}</Text>
+        ? (
+          <Text
+            style={[
+              styles.pieCheckboxLabel,
+              checked && teinte ? { color: teinte } : null,
+              !checked && styles.pieCheckboxLabelOff,
+            ]}
+            numberOfLines={1}
+          >
+            {label}
+          </Text>
+        )
         : <View style={{ flex: 1 }}>{label}</View>}
-      <Text style={styles.pieCheckboxValue}>{value}j</Text>
+      <Text style={[styles.pieCheckboxValue, !checked && { color: theme.colors.textFaint }]}>{value}j</Text>
     </Pressable>
   );
 }
@@ -656,7 +682,8 @@ const styles = StyleSheet.create({
   pieCheckboxList: { paddingLeft: theme.spacing.sm, gap: 4 },
   pieCheckboxRow: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingVertical: 3 },
   pieCheckboxBox: { width: 14, height: 14, borderRadius: 3, borderWidth: 1, borderColor: theme.colors.textMuted, justifyContent: 'center', alignItems: 'center' },
-  pieCheckboxDot: { width: 7, height: 7, borderRadius: 3.5 },
+  pieCatDot: { width: 11, height: 11, borderRadius: 5.5 },
+  pieSep: { height: StyleSheet.hairlineWidth, backgroundColor: theme.colors.border, marginVertical: 5 },
   pieCheckboxLabel: { flex: 1, color: theme.colors.text, fontSize: 11, fontWeight: '300' },
   pieCheckboxLabelOff: { color: theme.colors.textFaint },
   pieCheckboxValue: { color: theme.colors.textMuted, fontSize: 11, fontWeight: '300', fontVariant: ['tabular-nums'] },
@@ -696,7 +723,7 @@ const styles = StyleSheet.create({
   capsuleWide: { width: 140 },
   capsuleIndicatorWide: { width: 68 },
   capsuleIndicatorWideRight: { left: 70 },
-  catSep: { fontWeight: '900' },
+  catSep: { opacity: 0.45 },
   capsuleIndicatorRight: {
     left: 65,
   },

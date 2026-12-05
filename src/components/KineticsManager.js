@@ -5,10 +5,11 @@
 //    avec un aperçu de courbe et un « + » dans la couleur de la substance. Un appui sur « + »
 //    accole et referme : rien à valider.
 // Les fenêtres filles sont posées à côté de celle-ci, jamais dedans : sur Android, une fenêtre
-// imbriquée dans une autre s'affiche mal.
+// imbriquée dans une autre s'affiche mal. Et pas de Pressable autour de la carte : il captait le
+// glissement et la liste ne défilait pas. On ferme par le bouton et par le retour Android.
 import { useMemo, useState } from 'react';
 import {
-  Modal, View, Text, TextInput, TouchableOpacity, StyleSheet, Pressable, ScrollView, FlatList,
+  Modal, View, Text, TextInput, TouchableOpacity, StyleSheet, ScrollView, FlatList,
 } from 'react-native';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { theme } from '../theme';
@@ -80,8 +81,8 @@ export default function KineticsManager({ visible, substance, onClose }) {
   return (
     <>
       <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose} statusBarTranslucent>
-        <Pressable style={styles.overlay} onPress={onClose}>
-          <Pressable style={styles.card} onPress={() => {}}>
+        <View style={styles.overlay}>
+          <View style={styles.card}>
             <Text style={styles.title}>Cinétiques</Text>
             <Text style={styles.intro} numberOfLines={1}>{substance?.name}</Text>
 
@@ -123,15 +124,15 @@ export default function KineticsManager({ visible, substance, onClose }) {
               ))}
             </ScrollView>
 
-            <TouchableOpacity style={styles.ajouter} onPress={() => setBaseOpen(true)} activeOpacity={0.8}>
-              <Text style={[styles.ajouterTxt, { color }]}>Ajouter une cinétique</Text>
+            <TouchableOpacity style={styles.primary} onPress={() => setBaseOpen(true)} activeOpacity={0.8}>
+              <Text style={styles.primaryText}>Ajouter une cinétique</Text>
             </TouchableOpacity>
 
             <View style={styles.actions}>
               <TouchableOpacity onPress={onClose}><Text style={styles.cancel}>Fermer</Text></TouchableOpacity>
             </View>
-          </Pressable>
-        </Pressable>
+          </View>
+        </View>
       </Modal>
 
       <BaseKinetics
@@ -151,7 +152,16 @@ export default function KineticsManager({ visible, substance, onClose }) {
         visible={visible && !!menu}
         title={menu ? libelle(menu, resolveKinetic(menu, customKinetics)) : ''}
         items={[
-          { id: 'dup', label: 'Dupliquer', icon: 'content-copy', onPress: () => ouvrirEditeur('dupliquer', menu) },
+          {
+            id: 'dup',
+            label: 'Dupliquer',
+            icon: 'content-copy',
+            // L'alcool s'élimine à vitesse constante, pas par demi-vie : une cinétique perso ne
+            // sait pas reproduire ça, donc l'entrée reste visible mais inerte.
+            disabled: resolveKinetic(menu, customKinetics)?.elim === 'lin',
+            reason: 'Élimination constante, non reproductible',
+            onPress: () => ouvrirEditeur('dupliquer', menu),
+          },
           ...(menu?.startsWith('custom:')
             ? [{ id: 'mod', label: 'Modifier', icon: 'pencil', onPress: () => ouvrirEditeur('edit', menu) }]
             : []),
@@ -210,20 +220,20 @@ function BaseKinetics({ visible, color, dejaLa = [], customKinetics = [], onChoi
 
   const data = useMemo(() => {
     // Les perso créées pour d'autres substances sont réutilisables : elles arrivent en tête
-    const perso = customKinetics.map((k) => ({ kid: `custom:${k.id}`, k, label: k.name }));
+    const perso = customKinetics.map((k) => ({ kid: `custom:${k.id}`, k, label: k.name, cle: k.name }));
     const base = BASE_KINETICS.map((k) => ({
-      kid: `base:${k.id}`, k, label: `${k.sub} · ${ROUTE_LABELS[k.route] || k.route}`,
+      kid: `base:${k.id}`, k, label: `${k.sub} · ${ROUTE_LABELS[k.route] || k.route}`, cle: k.sub,
     }));
     const tout = [...perso, ...base];
     const t = norm(q).trim();
     if (!t) return tout;
-    return tout.filter((e) => norm(e.label).includes(t));
+    return tout.filter((e) => norm(e.cle).includes(t));
   }, [q, customKinetics]);
 
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose} statusBarTranslucent>
-      <Pressable style={styles.overlay} onPress={onClose}>
-        <Pressable style={styles.card} onPress={() => {}}>
+      <View style={styles.overlay}>
+        <View style={styles.card}>
           <View style={styles.rechercheBox}>
             <MaterialCommunityIcons name="magnify" size={18} color={theme.colors.textMuted} />
             <TextInput
@@ -241,9 +251,9 @@ function BaseKinetics({ visible, color, dejaLa = [], customKinetics = [], onChoi
             )}
           </View>
 
-          <TouchableOpacity style={styles.creer} onPress={onCreer} activeOpacity={0.8}>
-            <MaterialCommunityIcons name="plus" size={18} color={color} />
-            <Text style={[styles.creerTxt, { color }]}>Créer une cinétique perso</Text>
+          <TouchableOpacity style={styles.primary} onPress={onCreer} activeOpacity={0.8}>
+            <MaterialCommunityIcons name="plus" size={16} color={theme.colors.background} />
+            <Text style={styles.primaryText}>Créer une cinétique perso</Text>
           </TouchableOpacity>
 
           <FlatList
@@ -262,11 +272,10 @@ function BaseKinetics({ visible, color, dejaLa = [], customKinetics = [], onChoi
                     <Text style={styles.nom} numberOfLines={1}>{item.label}</Text>
                     <Text style={styles.detail}>
                       {`${dureeTxt(item.k.d + item.k.m + item.k.p + item.k.s)} d'effets`}
-                      {item.k.dose ? ` · ${item.k.dose} ${item.k.unit}` : ''}
                       {item.k.est ? ' · estimée' : ''}
                     </Text>
                   </View>
-                  <KineticSpark k={item.k} color={dedans ? theme.colors.textFaint : color} />
+                  <KineticSpark k={item.k} color={dedans ? theme.colors.textFaint : theme.colors.text} />
                   <TouchableOpacity
                     onPress={() => !dedans && onChoisir(item.kid)}
                     disabled={dedans}
@@ -276,7 +285,7 @@ function BaseKinetics({ visible, color, dejaLa = [], customKinetics = [], onChoi
                     <MaterialCommunityIcons
                       name={dedans ? 'check' : 'plus'}
                       size={20}
-                      color={dedans ? theme.colors.textFaint : color}
+                      color={dedans ? theme.colors.textFaint : theme.colors.text}
                     />
                   </TouchableOpacity>
                 </View>
@@ -287,8 +296,8 @@ function BaseKinetics({ visible, color, dejaLa = [], customKinetics = [], onChoi
           <View style={styles.actions}>
             <TouchableOpacity onPress={onClose}><Text style={styles.cancel}>Fermer</Text></TouchableOpacity>
           </View>
-        </Pressable>
-      </Pressable>
+        </View>
+      </View>
     </Modal>
   );
 }
@@ -304,12 +313,14 @@ const styles = StyleSheet.create({
   pts: { paddingLeft: 2 },
   nom: { color: theme.colors.text, fontSize: theme.font.sizes.md, fontWeight: '300' },
   detail: { color: theme.colors.textFaint, fontSize: theme.font.sizes.xs, fontWeight: '300', marginTop: 1 },
-  ajouter: { paddingVertical: theme.spacing.md, alignItems: 'center' },
-  ajouterTxt: { fontSize: theme.font.sizes.md, fontWeight: '400' },
+  primary: {
+    alignSelf: 'stretch', flexDirection: 'row', alignItems: 'center', justifyContent: 'center',
+    gap: theme.spacing.sm, backgroundColor: theme.colors.text, borderRadius: 8,
+    paddingVertical: 12, marginTop: theme.spacing.md,
+  },
+  primaryText: { color: theme.colors.background, fontSize: theme.font.sizes.md, fontWeight: '500', letterSpacing: 1, textTransform: 'uppercase' },
   rechercheBox: { flexDirection: 'row', alignItems: 'center', gap: theme.spacing.sm, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: theme.colors.border, marginBottom: theme.spacing.sm },
   recherche: { flex: 1, color: theme.colors.text, fontSize: theme.font.sizes.md, fontWeight: '300', paddingVertical: theme.spacing.sm },
-  creer: { flexDirection: 'row', alignItems: 'center', gap: theme.spacing.sm, paddingVertical: theme.spacing.sm, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: theme.colors.border },
-  creerTxt: { fontSize: theme.font.sizes.md, fontWeight: '400' },
   actions: { flexDirection: 'row', justifyContent: 'flex-end', marginTop: theme.spacing.sm },
   cancel: { color: theme.colors.textMuted, fontSize: theme.font.sizes.md, fontWeight: '300' },
 });

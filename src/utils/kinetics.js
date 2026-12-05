@@ -1,17 +1,17 @@
 // Moteur de courbe cinétique (1.64).
 //
 // Une prise = une courbe : début (rien), montée, plateau, descente, puis queue résiduelle.
-// Amplitude 1 = dose habituelle de la cinétique. Plusieurs prises s'additionnent, sans plafond :
-// le graphe représente la cinétique et non l'effet ressenti, et pour une cinétique linéaire la
-// superposition est exacte. L'axe vertical s'adapte, avec un repère à 1.
+// 1.65 : toute prise vaut 1, quel que soit le dosage saisi. Mettre la courbe à l'échelle du dosage
+// supposait une dose de référence fiable par cinétique, ce qui n'est pas le cas — une référence
+// fausse donnait une courbe plus trompeuse qu'utile. Le dosage reste enregistré et affiché ailleurs.
+// Plusieurs prises s'additionnent, sans plafond : le graphe représente la cinétique et non l'effet
+// ressenti. L'axe vertical s'adapte, avec un repère à 1 = une prise.
 //
 // L'alcool fait exception : son élimination est d'ordre zéro, donc elle NE s'additionne pas.
 // Trois verres mettent trois fois plus de temps à partir — d'où une réserve commune (brutLineaire).
 import { BASE_BY_ID, ROUTE_LABELS } from '../data/kinetics';
 
 export const RESIDU = 0.10;    // niveau où s'arrête la descente et où démarre la queue
-export const AMPLI_MAX = 5;    // garde-fou contre une faute de frappe sur le dosage
-export const AMPLI_MIN = 0.05;
 export const CLEAR_H = 1.3;    // ordre zéro : une dose habituelle part en 1,3 h (0,15 g/L/h)
 const QUEUE_FIN = 1 / 256;     // on arrête de tracer la queue sous ce niveau
 
@@ -49,20 +49,12 @@ export function dureeTotale(k) {
   return effets + Math.max(0, n) * k.hl * 60;
 }
 
-// Amplitude d'une prise : rapport au dosage habituel, 1 si dosage ou référence absents
-export function amplitude(prise, k) {
-  if (prise?.dosage == null || !k?.dose) return 1;
-  const a = prise.dosage / k.dose;
-  if (!Number.isFinite(a) || a <= 0) return 1;
-  return Math.min(AMPLI_MAX, Math.max(AMPLI_MIN, a));
-}
-
-// Cumul des cinétiques exponentielles à l'instant ts (ms). prises = [{ timestamp, dosage, k }]
+// Cumul des cinétiques exponentielles à l'instant ts (ms). prises = [{ timestamp, k }]
 export function brut(prises, ts) {
   let s = 0;
   for (const p of prises) {
     if (!p.k) continue;
-    s += amplitude(p, p.k) * valeur(p.k, (ts - p.timestamp) / 60000);
+    s += valeur(p.k, (ts - p.timestamp) / 60000);
   }
   return s;
 }
@@ -78,8 +70,7 @@ export function brutLineaire(prises, t0, ts, pasMin = 2) {
   for (let t = prec; t <= ts; t += pas) {
     let entree = 0;
     for (const p of prises) {
-      entree += amplitude(p, p.k)
-        * (absorbe(p.k, (t - p.timestamp) / 60000) - absorbe(p.k, (prec - p.timestamp) / 60000));
+      entree += absorbe(p.k, (t - p.timestamp) / 60000) - absorbe(p.k, (prec - p.timestamp) / 60000);
     }
     pool = Math.max(0, pool + entree - debit * pasMin);
     prec = t;
@@ -100,7 +91,7 @@ export function serie(prises, t0, t1, nbPoints = 240) {
   return pts;
 }
 
-// Maximum d'une série, pour l'échelle verticale (plancher à 1 = dose habituelle)
+// Maximum d'une série, pour l'échelle verticale (plancher à 1 = une prise)
 export function maxSerie(pts) {
   let m = 1;
   for (const p of pts) if (p.v > m) m = p.v;
@@ -130,7 +121,7 @@ export function kineticLabel(kid, customKinetics = []) {
 // Deux cinétiques perso sont « identiques » si leurs valeurs le sont (le nom et l'id diffèrent
 // d'un appareil à l'autre) — utilisé à l'import pour ne pas dupliquer.
 export function memeCinetique(a, b) {
-  return ['d', 'm', 'p', 's', 'hl', 'elim', 'dose', 'unit'].every((f) => a?.[f] === b?.[f]);
+  return ['d', 'm', 'p', 's', 'hl', 'elim'].every((f) => a?.[f] === b?.[f]);
 }
 
 // Fenêtre adaptée à un jeu de cinétiques : assez large pour montrer la plus longue,

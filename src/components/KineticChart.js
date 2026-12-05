@@ -3,16 +3,16 @@
 //   plein jusqu'à maintenant puis pointillé, grille toutes les 6 h, repère pointillé à 1,
 //   verticale « maintenant ». L'axe vertical s'adapte, avec 1 = dose habituelle au minimum.
 import React, { useMemo } from 'react';
-import { View, Text, StyleSheet, Dimensions } from 'react-native';
+import { View, Dimensions } from 'react-native';
 import Svg, { Path, Circle, Line, Text as SvgText, G } from 'react-native-svg';
 import { theme } from '../theme';
-import { serie, maxSerie, valeur, amplitude, dureeTotale } from '../utils/kinetics';
+import { serie, maxSerie, valeur, dureeTotale } from '../utils/kinetics';
 
 const { width: SCREEN_W } = Dimensions.get('window');
 const H_MS = 3600000;
 
 // Courbe principale
-// prises : [{ timestamp, dosage, k, color }]  (k = cinétique résolue)
+// prises : [{ timestamp, k, color }]  (k = cinétique résolue)
 // fenetreH : largeur de la fenêtre en heures, centrée sur maintenant (le passé en occupe 3/4)
 export default function KineticChart({
   prises = [],
@@ -42,13 +42,8 @@ export default function KineticChart({
   const X = (ts) => padL + ((ts - t0) / (t1 - t0)) * w;
   const Y = (v) => padT + h - (v / max) * h;
 
-  if (!prisesVisibles.length) {
-    return (
-      <View style={[styles.vide, { width, height }]}>
-        <Text style={styles.videTxt}>Aucune prise sur la période</Text>
-      </View>
-    );
-  }
+  // Rien à tracer : cadre vide, c'est la page qui explique pourquoi
+  if (!prisesVisibles.length) return <View style={{ width, height }} />;
 
   // Trait : plein jusqu'à maintenant, pointillé ensuite
   const avant = pts.filter((p) => p.ts <= now);
@@ -144,19 +139,7 @@ export function prisesPourGraphe(consumptions, resoudre, couleurDe) {
   for (const c of consumptions) {
     const k = resoudre(c.kineticId);
     if (!k) continue;
-    out.push({
-      timestamp: c.timestamp,
-      dosage: c.dosage != null ? parseFloat(c.dosage) : null,
-      k,
-      color: couleurDe ? couleurDe(c.substanceId) : null,
-    });
+    out.push({ timestamp: c.timestamp, k, color: couleurDe ? couleurDe(c.substanceId) : null });
   }
   return out;
 }
-
-export { amplitude };
-
-const styles = StyleSheet.create({
-  vide: { alignItems: 'center', justifyContent: 'center' },
-  videTxt: { color: theme.colors.textFaint, fontSize: theme.font.sizes.sm, fontWeight: '300' },
-});

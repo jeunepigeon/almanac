@@ -74,9 +74,9 @@ export default function LogConsumptionModal({
       const target = new Date(prefilledDate); target.setHours(0, 0, 0, 0);
       if (target.getTime() === today.getTime()) setDate(new Date());
       else { const d = new Date(prefilledDate); d.setHours(12, 0, 0, 0); setDate(d); }
-      setDosage(''); setNotes(''); setKineticId(kinFav); setKinOpen(false);
+      setDosage(''); setNotes(''); setKineticId(kinFav ?? kinIds[0] ?? null); setKinOpen(false);
     } else {
-      setDate(new Date()); setDosage(''); setNotes(''); setKineticId(kinFav); setKinOpen(false);
+      setDate(new Date()); setDosage(''); setNotes(''); setKineticId(kinFav ?? kinIds[0] ?? null); setKinOpen(false);
     }
   }, [visible, initial, prefilledDate, mode]); // eslint-disable-line
 
