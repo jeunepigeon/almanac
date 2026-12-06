@@ -37,7 +37,7 @@ import { BANNER_HEIGHT, HALF_SCALE, FADE_MS } from './Banners';
 
 const H1 = BANNER_HEIGHT;
 export const SPACER_HEIGHT = 16;   // espace sous les bandeaux (pilule « + » posée sur la dernière ligne)
-const PILL_HALF = 8;   // 1.68 : pilule agrandie, le geste est devenu central
+const PILL_HALF = 10;  // 1.69 : pilule encore agrandie, le geste est devenu central
 const PILL_HIT = 30; // 1.51 : hauteur de la zone de toucher de la pilule « + »
 const LONG_PRESS_MS = 400;
 const SHIFT_MS = 140;              // glissement des autres pendant le drag (= liste)
@@ -615,6 +615,8 @@ export default function BannerGrid({
 
       {/* Pilule « + » sur la dernière ligne : suit la grille pendant ses animations */}
       {showAdd && <Animated.View pointerEvents="box-none" style={[styles.pillWrap, { top: pillTop, opacity: dimV.interpolate({ inputRange: [0, 1], outputRange: [1, DIM] }) }]}>
+        {/* 1.69 : le filet passe derrière la pilule, qui est posée à cheval dessus */}
+        <View pointerEvents="none" style={styles.pillLine} />
         {/* 1.51 : zone de toucher réelle (et non plus un hitSlop qui débordait sur les cases) */}
         <TouchableOpacity
           style={styles.pillHit}
@@ -622,7 +624,7 @@ export default function BannerGrid({
           activeOpacity={0.6}
         >
           <View style={styles.pill}>
-            <MaterialCommunityIcons name="plus" size={13} color={theme.colors.background} />
+            <MaterialCommunityIcons name="plus" size={15} color={theme.colors.background} />
           </View>
         </TouchableOpacity>
       </Animated.View>}
@@ -655,9 +657,13 @@ const styles = StyleSheet.create({
     alignItems: 'flex-end', justifyContent: 'center', paddingRight: 1, zIndex: 20, elevation: 20,
   },
   pillWrap: { position: 'absolute', left: 0, right: 0, height: PILL_HIT, alignItems: 'center', zIndex: 12, elevation: 12 },
-  pillHit: { width: 64, height: PILL_HIT, alignItems: 'center', justifyContent: 'center' },
+  pillHit: { width: 72, height: PILL_HIT, alignItems: 'center', justifyContent: 'center' },
+  pillLine: {
+    position: 'absolute', left: 0, right: 0, top: PILL_HIT / 2,
+    height: StyleSheet.hairlineWidth, backgroundColor: theme.colors.border,
+  },
   pill: {
-    height: PILL_HALF * 2, width: 44, borderRadius: PILL_HALF,
+    height: PILL_HALF * 2, width: 52, borderRadius: PILL_HALF,
     backgroundColor: theme.colors.text, alignItems: 'center', justifyContent: 'center',
   },
 });

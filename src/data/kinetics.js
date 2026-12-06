@@ -322,7 +322,7 @@ export const SUBSTANCE_ALIAS = {
     "seresta",
     "oxa"
   ],
-  "Oxycodone (OxyContin)": [
+  "Oxycodone": [
     "oxycontin",
     "oxynorm",
     "oxy",
@@ -498,8 +498,8 @@ export const BASE_KINETICS = [
   { id: 'opium.fume', sub: "Opium", route: 'fume', d: 3, m: 8, p: 60, s: 100, hl: 3, elim: 'exp', dose: 150, unit: 'mg', est: true },
   { id: 'opium.oral', sub: "Opium", route: 'oral', d: 40, m: 50, p: 150, s: 220, hl: 3, elim: 'exp', dose: 300, unit: 'mg', est: true },
   { id: 'oxazepam.oral', sub: "Oxazépam (Seresta)", route: 'oral', d: 30, m: 30, p: 90, s: 150, hl: 8, elim: 'exp', dose: 15, unit: 'mg', drop: 5, est: true },
-  { id: 'oxycodone.in', sub: "Oxycodone (OxyContin)", route: 'in', d: 8, m: 12, p: 50, s: 70, hl: 3.5, elim: 'exp', dose: 10, unit: 'mg', est: true },
-  { id: 'oxycodone.oral', sub: "Oxycodone (OxyContin)", route: 'oral', d: 20, m: 25, p: 85, s: 130, hl: 3.5, elim: 'exp', dose: 15, unit: 'mg', est: true },
+  { id: 'oxycodone.in', sub: "Oxycodone", route: 'in', d: 8, m: 12, p: 50, s: 70, hl: 3.5, elim: 'exp', dose: 10, unit: 'mg', est: true },
+  { id: 'oxycodone.oral', sub: "Oxycodone", route: 'oral', d: 20, m: 25, p: 85, s: 130, hl: 3.5, elim: 'exp', dose: 15, unit: 'mg', est: true },
   { id: 'pcp.fume', sub: "PCP", route: 'fume', d: 11, m: 30, p: 150, s: 90, hl: 21, elim: 'exp', dose: 7, unit: 'mg', note: "Demi-vie 7 à 46h selon individu et voie" },
   { id: 'pcp.in', sub: "PCP", route: 'in', d: 16, m: 60, p: 150, s: 90, hl: 21, elim: 'exp', dose: 7, unit: 'mg', note: "Idem 98" },
   { id: 'pcp.oral', sub: "PCP", route: 'oral', d: 60, m: 80, p: 150, s: 90, hl: 21, elim: 'exp', dose: 7, unit: 'mg', note: "Idem 98" },
