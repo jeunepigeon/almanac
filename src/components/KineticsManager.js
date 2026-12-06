@@ -5,10 +5,11 @@
 //  - la base : recherche en haut sur le nom et les alias, « Créer une cinétique perso », puis
 //    les cinétiques livrées. On coche et décoche librement, rien n'est appliqué avant Valider,
 //    ce qui permet de rattraper une déselection sans perdre l'ordre ni la favorite.
-// Pas de Pressable autour des cartes : il captait le glissement et les listes ne défilaient pas.
+// Le voile qui ferme au clic en dehors est posé DERRIÈRE la carte, pas autour : enveloppé, il
+// captait le glissement et les listes ne défilaient plus.
 import { useEffect, useMemo, useState } from 'react';
 import {
-  Modal, View, Text, TextInput, TouchableOpacity, StyleSheet, ScrollView, FlatList,
+  Modal, View, Text, TextInput, TouchableOpacity, StyleSheet, ScrollView, FlatList, Pressable,
 } from 'react-native';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { theme } from '../theme';
@@ -93,6 +94,7 @@ export default function KineticsManager({ visible, substance, ouvrirBase = false
     <>
       <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose} statusBarTranslucent>
         <View style={styles.overlay}>
+          <Pressable style={StyleSheet.absoluteFill} onPress={onClose} />
           <View style={styles.card}>
             <Text style={styles.title}>Cinétiques</Text>
             <Text style={styles.intro} numberOfLines={1}>{substance?.name}</Text>
@@ -328,11 +330,14 @@ function BaseKinetics({ visible, color, dejaLa = [], customKinetics = [], onVali
               {change ? 'Valider' : 'Fermer'}
             </Text>
           </TouchableOpacity>
-          {change && (
-            <TouchableOpacity onPress={onClose} style={styles.fermerBtn} activeOpacity={0.7}>
-              <Text style={styles.fermer}>Annuler</Text>
-            </TouchableOpacity>
-          )}
+          <TouchableOpacity
+            onPress={onClose}
+            style={styles.fermerBtn}
+            activeOpacity={change ? 0.7 : 1}
+            disabled={!change}
+          >
+            <Text style={[styles.fermer, !change && { opacity: 0 }]}>Annuler</Text>
+          </TouchableOpacity>
         </View>
       </View>
     </Modal>

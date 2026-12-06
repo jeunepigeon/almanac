@@ -37,7 +37,7 @@ import { BANNER_HEIGHT, HALF_SCALE, FADE_MS } from './Banners';
 
 const H1 = BANNER_HEIGHT;
 export const SPACER_HEIGHT = 16;   // espace sous les bandeaux (pilule « + » posée sur la dernière ligne)
-const PILL_HALF = 6;
+const PILL_HALF = 8;   // 1.68 : pilule agrandie, le geste est devenu central
 const PILL_HIT = 30; // 1.51 : hauteur de la zone de toucher de la pilule « + »
 const LONG_PRESS_MS = 400;
 const SHIFT_MS = 140;              // glissement des autres pendant le drag (= liste)
@@ -622,7 +622,7 @@ export default function BannerGrid({
           activeOpacity={0.6}
         >
           <View style={styles.pill}>
-            <MaterialCommunityIcons name="plus" size={10} color={theme.colors.background} />
+            <MaterialCommunityIcons name="plus" size={13} color={theme.colors.background} />
           </View>
         </TouchableOpacity>
       </Animated.View>}
@@ -657,7 +657,7 @@ const styles = StyleSheet.create({
   pillWrap: { position: 'absolute', left: 0, right: 0, height: PILL_HIT, alignItems: 'center', zIndex: 12, elevation: 12 },
   pillHit: { width: 64, height: PILL_HIT, alignItems: 'center', justifyContent: 'center' },
   pill: {
-    height: PILL_HALF * 2, width: 32, borderRadius: PILL_HALF,
+    height: PILL_HALF * 2, width: 44, borderRadius: PILL_HALF,
     backgroundColor: theme.colors.text, alignItems: 'center', justifyContent: 'center',
   },
 });

@@ -257,9 +257,9 @@ export default function MainScreen() {
               {listPage}
             </View>
             <View key="p-calendar" style={[styles.page, { paddingTop: tabsH }]}>{g.calendar}</View>
+            <View key="p-kinetics" style={[styles.page, { paddingTop: tabsH }]}>{g.kinetics}</View>
             <View key="p-history" style={[styles.page, { paddingTop: tabsH }]}>{g.history}</View>
             <View key="p-stats" style={[styles.page, { paddingTop: tabsH }]}>{g.stats}</View>
-            <View key="p-kinetics" style={[styles.page, { paddingTop: tabsH }]}>{g.kinetics}</View>
           </AnimatedPager>
           {/* Onglets + petit compteur : fixes entre les pages de Global, glissent avec la page vers la liste */}
           <Reanimated.View

@@ -150,9 +150,9 @@ export default function SubstanceOverlay({ sub, headerH, tabsH0 = 96, onOpened, 
               }}
             >
               <View key="s-calendar" style={[styles.fill, { paddingTop: tabsH }]}>{s.calendar}</View>
+              <View key="s-kinetics" style={[styles.fill, { paddingTop: tabsH }]}>{s.kinetics}</View>
               <View key="s-history" style={[styles.fill, { paddingTop: tabsH }]}>{s.history}</View>
               <View key="s-stats" style={[styles.fill, { paddingTop: tabsH }]}>{s.stats}</View>
-              <View key="s-kinetics" style={[styles.fill, { paddingTop: tabsH }]}>{s.kinetics}</View>
             </AnimatedPager>
             {/* Onglets + petit compteur : fixes entre les 4 pages */}
             <View
