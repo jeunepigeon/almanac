@@ -1,17 +1,16 @@
-// Éditeur de cinétique personnalisée (1.66).
-// Un aperçu de la courbe, non manipulable, puis cinq lignes de même largeur : libellé à gauche,
-// valeur et unité à droite. Pas de défilement, tout tient dans la fenêtre.
-// Le plateau se saisit en heures par défaut, avec deux pastilles h / min pour basculer :
-// de 3 min à 50 h selon les substances. La valeur est convertie à la frappe, sans que le champ
-// se réécrive tout seul — borner à chaque caractère faisait réapparaître un « 1 » dès qu'on
-// effaçait tout.
+// Éditeur de cinétique personnalisée (1.67).
+// Aperçu non manipulable, puis cinq lignes de même largeur : libellé, valeur, unité. Le nom
+// est en bas, juste avant le bouton. Pas de défilement, tout tient dans la fenêtre.
+// Le plateau se saisit en heures par défaut, deux pastilles h / min pour basculer : la bascule
+// garde le nombre affiché, donc 5 min devient 5 h et pas 300 min.
+// Une valeur au-dessus du plafond est ramenée tout de suite, sans attendre la validation.
 import { useMemo, useRef, useState } from 'react';
 import {
   Modal, View, Text, TextInput, TouchableOpacity, StyleSheet, Animated, Dimensions, Keyboard,
 } from 'react-native';
 import Svg, { Path, Line, Circle } from 'react-native-svg';
 import { theme } from '../theme';
-import { valeur, dureeTotale, RESIDU } from '../utils/kinetics';
+import { valeur, dureeTotale } from '../utils/kinetics';
 import haptics from '../utils/haptics';
 
 const { width: SCREEN_W } = Dimensions.get('window');
@@ -20,14 +19,13 @@ const GRAPH_H = 104;
 const PAD_T = 10;
 const PAD_B = 10;
 const MIN_PHASE = 1;
-const MAX_MIN = 7 * 24 * 60;   // 7 jours : au-delà la courbe n'est plus lisible
+const MAX_MIN = 7 * 24 * 60;   // 7 jours
 
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 const num = (t) => {
   const v = parseFloat(String(t).replace(',', '.'));
   return Number.isFinite(v) ? v : 0;
 };
-// Affichage français : 4,47 et pas 4.47, sans zéros inutiles
 const fmt = (v) => String(+Number(v).toFixed(2)).replace('.', ',');
 
 // Durée lisible : 45 min, 2 h, 3 h 30
@@ -45,8 +43,8 @@ export default function KineticEditor({
   const [k, setK] = useState(() => ({ d: 20, m: 30, p: 180, s: 90, hl: 3, elim: 'exp', ...initial }));
   const [nom, setNom] = useState(initial?.name || '');
   const [manque, setManque] = useState(false);
-  const [plateauH, setPlateauH] = useState(true);   // heures par défaut
-  const [brut, setBrut] = useState({});             // saisie en cours, laissée telle quelle
+  const [plateauH, setPlateauH] = useState(true);
+  const [brut, setBrut] = useState({});          // saisie en cours, laissée telle quelle
   const secousse = useRef(new Animated.Value(0)).current;
 
   const effets = k.d + k.m + k.p + k.s;
@@ -61,37 +59,55 @@ export default function KineticEditor({
       pts.push(`${i ? 'L' : 'M'}${X(t).toFixed(1)} ${Y(valeur(k, t)).toFixed(1)}`);
     }
     return { d: pts.join(' '), X, Y };
-  }, [k.d, k.m, k.p, k.s, k.hl, k.elim, total]);
+  }, [k.d, k.m, k.p, k.s, k.hl, k.elim, k.drop, total]);
 
-  const bornes = [[k.d, 0], [k.d + k.m, 1], [k.d + k.m + k.p, 1], [effets, RESIDU]];
+  const finPlateau = k.d + k.m + k.p;
+  const bornes = [
+    [k.d, 0], [k.d + k.m, 1], [finPlateau, 1], [effets, valeur(k, effets)],
+  ];
 
-  // Convertit à la frappe pour que la courbe et le récapitulatif suivent, sans toucher au texte
-  const saisir = (key, txt) => {
-    setBrut((b) => ({ ...b, [key]: txt }));
-    if (txt.trim() === '') return;
-    const brute = num(txt);
-    if (key === 'hl') {
-      setK((prev) => ({ ...prev, hl: clamp(brute, 0.1, 400) }));
-      return;
-    }
-    const v = key === 'p' && plateauH ? brute * 60 : brute;
-    setK((prev) => ({ ...prev, [key]: clamp(Math.round(v), key === 'd' ? 0 : MIN_PHASE, MAX_MIN) }));
+  const maxiAffiche = (key) => {
+    if (key === 'hl') return 400;
+    return key === 'p' && plateauH ? MAX_MIN / 60 : MAX_MIN;
   };
-  // En quittant le champ, on réaffiche la valeur retenue
+
+  // Converti à la frappe pour que la courbe suive, et borné tout de suite s'il y a dépassement
+  const saisir = (key, txt) => {
+    if (txt.trim() === '') { setBrut((b) => ({ ...b, [key]: txt })); return; }
+    const brute = num(txt);
+    const maxi = maxiAffiche(key);
+    const trop = brute > maxi;
+    setBrut((b) => ({ ...b, [key]: trop ? fmt(maxi) : txt }));
+    const v = Math.min(brute, maxi);
+    if (key === 'hl') { setK((p) => ({ ...p, hl: clamp(v, 0.1, 400) })); return; }
+    const enMin = key === 'p' && plateauH ? v * 60 : v;
+    setK((p) => ({ ...p, [key]: clamp(Math.round(enMin), key === 'd' ? 0 : MIN_PHASE, MAX_MIN) }));
+    if (trop) haptics.light();
+  };
   const poser = (key) => setBrut((b) => ({ ...b, [key]: undefined }));
 
-  const valeurAffichee = (key) => {
+  const affiche = (key) => {
     if (brut[key] !== undefined) return brut[key];
     if (key === 'hl') return fmt(k.hl);
     if (key === 'p' && plateauH) return fmt(k.p / 60);
     return String(k[key]);
   };
 
+  // La bascule garde le nombre lu à l'écran : 5 min devient 5 h
+  const basculer = (enH) => {
+    if (enH === plateauH) return;
+    const lu = num(affiche('p'));
+    poser('p');
+    setPlateauH(enH);
+    setK((p) => ({ ...p, p: clamp(Math.round(enH ? lu * 60 : lu), MIN_PHASE, MAX_MIN) }));
+    haptics.selection();
+  };
+
   const ligne = (key, label, unite) => (
     <View style={styles.ligne} key={key}>
       <Text style={styles.label}>{label}</Text>
       <TextInput
-        value={valeurAffichee(key)}
+        value={affiche(key)}
         onChangeText={(t) => saisir(key, t)}
         onBlur={() => poser(key)}
         keyboardType="numeric"
@@ -104,7 +120,7 @@ export default function KineticEditor({
           {[['h', true], ['min', false]].map(([lab, enH]) => (
             <TouchableOpacity
               key={lab}
-              onPress={() => { poser('p'); setPlateauH(enH); haptics.selection(); }}
+              onPress={() => basculer(enH)}
               style={[styles.sg, plateauH === enH && styles.sgOn]}
               activeOpacity={0.7}
             >
@@ -141,24 +157,6 @@ export default function KineticEditor({
       <View style={styles.overlay}>
         <View style={styles.card}>
           <Text style={styles.title}>{titre}</Text>
-
-          <Animated.View
-            style={[
-              styles.field,
-              manque && styles.fieldManque,
-              { transform: [{ translateX: secousse.interpolate({ inputRange: [-1, 1], outputRange: [-7, 7] }) }] },
-            ]}
-          >
-            <TextInput
-              value={nom}
-              onChangeText={(t) => { setNom(t); if (manque && t.trim()) setManque(false); }}
-              placeholder="Nom de la cinétique"
-              placeholderTextColor={manque ? theme.colors.danger : theme.colors.textMuted}
-              style={styles.input}
-              maxLength={28}
-              autoCorrect={false}
-            />
-          </Animated.View>
 
           <View style={styles.apercu}>
             <Svg width={GRAPH_W} height={GRAPH_H}>
@@ -205,6 +203,24 @@ export default function KineticEditor({
           {ligne('s', 'Descente', 'min')}
           {ligne('hl', 'Demi-vie', 'h')}
 
+          <Animated.View
+            style={[
+              styles.field,
+              manque && styles.fieldManque,
+              { transform: [{ translateX: secousse.interpolate({ inputRange: [-1, 1], outputRange: [-7, 7] }) }] },
+            ]}
+          >
+            <TextInput
+              value={nom}
+              onChangeText={(t) => { setNom(t); if (manque && t.trim()) setManque(false); }}
+              placeholder="Nom de la cinétique"
+              placeholderTextColor={manque ? theme.colors.danger : theme.colors.textMuted}
+              style={styles.input}
+              maxLength={28}
+              autoCorrect={false}
+            />
+          </Animated.View>
+
           <TouchableOpacity style={styles.primary} onPress={valider} activeOpacity={0.8}>
             <Text style={styles.primaryText}>Enregistrer</Text>
           </TouchableOpacity>
@@ -221,9 +237,6 @@ const styles = StyleSheet.create({
   overlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.75)', alignItems: 'center', justifyContent: 'center', padding: theme.spacing.lg },
   card: { width: '100%', maxWidth: 420, backgroundColor: theme.colors.surface, borderRadius: 10, padding: theme.spacing.lg, borderWidth: StyleSheet.hairlineWidth, borderColor: theme.colors.border },
   title: { color: theme.colors.text, fontSize: theme.font.sizes.md, fontWeight: '600', textAlign: 'center', marginBottom: theme.spacing.md, letterSpacing: 0.3 },
-  field: { borderBottomWidth: 1, borderBottomColor: theme.colors.border, marginBottom: theme.spacing.sm },
-  fieldManque: { borderBottomColor: theme.colors.danger },
-  input: { color: theme.colors.text, fontSize: theme.font.sizes.md, fontWeight: '300', paddingVertical: theme.spacing.sm },
   apercu: { alignSelf: 'center' },
   recap: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', marginTop: theme.spacing.xs, marginBottom: theme.spacing.sm },
   recapBloc: { alignItems: 'center', paddingHorizontal: theme.spacing.md },
@@ -231,17 +244,20 @@ const styles = StyleSheet.create({
   recapLab: { color: theme.colors.textMuted, fontSize: theme.font.sizes.xs, fontWeight: '300', marginTop: 1 },
   recapSep: { width: StyleSheet.hairlineWidth, height: 26, backgroundColor: theme.colors.border },
 
-  // Cinq lignes de largeur identique : libellé, valeur, unité
   ligne: { flexDirection: 'row', alignItems: 'center', gap: theme.spacing.sm, paddingVertical: 2, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: theme.colors.border },
   label: { flex: 1, color: theme.colors.textMuted, fontSize: theme.font.sizes.sm, fontWeight: '300' },
   valeur: { minWidth: 56, color: theme.colors.text, fontSize: theme.font.sizes.md, fontWeight: '300', paddingVertical: 7 },
-  unite: { minWidth: 44, alignItems: 'center', backgroundColor: theme.colors.surfaceAlt, borderRadius: 4, paddingVertical: 2, paddingHorizontal: 6 },
+  unite: { minWidth: 46, alignItems: 'center', backgroundColor: theme.colors.surfaceAlt, borderRadius: 4, paddingVertical: 3, paddingHorizontal: 6 },
   uniteTxt: { color: theme.colors.text, fontSize: theme.font.sizes.sm, fontWeight: '400' },
   seg: { flexDirection: 'row', borderWidth: StyleSheet.hairlineWidth, borderColor: theme.colors.border, borderRadius: 5, overflow: 'hidden' },
-  sg: { paddingVertical: 2, paddingHorizontal: 7 },
+  sg: { paddingVertical: 3, paddingHorizontal: 9 },
   sgOn: { backgroundColor: theme.colors.text },
   sgTxt: { color: theme.colors.textMuted, fontSize: theme.font.sizes.sm, fontWeight: '400' },
   sgTxtOn: { color: theme.colors.background },
+
+  field: { borderBottomWidth: 1, borderBottomColor: theme.colors.border, marginTop: theme.spacing.md },
+  fieldManque: { borderBottomColor: theme.colors.danger },
+  input: { color: theme.colors.text, fontSize: theme.font.sizes.md, fontWeight: '300', paddingVertical: theme.spacing.sm },
 
   primary: { alignSelf: 'stretch', alignItems: 'center', justifyContent: 'center', backgroundColor: theme.colors.text, borderRadius: 8, paddingVertical: 12, marginTop: theme.spacing.md },
   primaryText: { color: theme.colors.background, fontSize: theme.font.sizes.md, fontWeight: '500', letterSpacing: 1, textTransform: 'uppercase' },

@@ -31,7 +31,7 @@ function normalizeName(name) {
 import { dbGetSnapshotData } from '../db';
 import * as Crypto from 'expo-crypto';
 import { getJSON, setJSON } from '../utils/prefs';
-import { memeCinetique, resolveKinetic } from '../utils/kinetics';
+import { canonKinetic, memeCinetique, resolveKinetic } from '../utils/kinetics';
 import { formatDayKey } from '../utils/dates';
 
 // --- Stock central des prises (1.31) ---
@@ -220,6 +220,16 @@ export const useStore = create((set, get) => ({
 
   kineticsOf: (subId) => get().subKinetics[subId]?.ids || [],
   favKineticOf: (subId) => get().subKinetics[subId]?.fav || null,
+
+  // 1.67 : la base valide d'un coup la liste complète, au lieu d'accoler ligne par ligne
+  setKinetics: (subId, rawIds) => {
+    const e = get().subKinetics[subId] || { ids: [], fav: null };
+    // on range toujours la forme à jour des identifiants (voies corrigées en 1.67)
+    const ids = [...new Set(rawIds.map(canonKinetic))];
+    const favCanon = canonKinetic(e.fav);
+    const fav = ids.includes(favCanon) ? favCanon : (ids[0] || null);
+    get().saveSubKinetics({ ...get().subKinetics, [subId]: { ids, fav } });
+  },
 
   attachKinetic: (subId, kid) => {
     const e = get().subKinetics[subId] || { ids: [], fav: null };

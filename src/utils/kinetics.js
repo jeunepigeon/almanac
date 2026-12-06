@@ -1,21 +1,26 @@
-// Moteur de courbe cinétique (1.64).
+// Moteur de courbe cinétique (1.67).
 //
-// Une prise = une courbe : début (rien), montée, plateau, descente, puis queue résiduelle.
-// 1.65 : toute prise vaut 1, quel que soit le dosage saisi. Mettre la courbe à l'échelle du dosage
-// supposait une dose de référence fiable par cinétique, ce qui n'est pas le cas — une référence
-// fausse donnait une courbe plus trompeuse qu'utile. Le dosage reste enregistré et affiché ailleurs.
-// Plusieurs prises s'additionnent, sans plafond : le graphe représente la cinétique et non l'effet
-// ressenti. L'axe vertical s'adapte, avec un repère à 1 = une prise.
+// Une prise = début (rien), montée, plateau, puis décroissance. Après le plateau la courbe suit
+// la demi-vie, sans plancher : le plancher à 10 % des versions précédentes créait un mur visible
+// au moment où la queue prenait le relais, et écrasait les cinétiques à demi-vie longue — la
+// méthadone disparaissait en une journée alors qu'elle tient trois jours.
 //
-// L'alcool fait exception : son élimination est d'ordre zéro, donc elle NE s'additionne pas.
-// Trois verres mettent trois fois plus de temps à partir — d'où une réserve commune (brutLineaire).
-import { BASE_BY_ID, ROUTE_LABELS } from '../data/kinetics';
+// Deux réglages portés par la cinétique :
+//   drop — pendant la durée de descente, la décroissance va N fois plus vite que la demi-vie.
+//     C'est la phase de distribution. Réservé aux benzodiazépines (drop: 5), 1 ailleurs.
+//   sat — saturation du redose. Une dose prise alors qu'il reste quelque chose compte moins,
+//     et plus il en reste, moins elle compte. Redoser trois heures après le début d'un trip
+//     n'en double pas la hauteur, ça le prolonge. Défaut SAT_DEFAUT, ajustable par cinétique.
+//
+// Toute prise vaut 1 : le dosage saisi ne met pas la courbe à l'échelle (voir 1.65).
+import { BASE_BY_ID, ID_MIGRATION, ROUTE_LABELS } from '../data/kinetics';
 
-export const RESIDU = 0.10;    // niveau où s'arrête la descente et où démarre la queue
-export const CLEAR_H = 1.3;    // ordre zéro : une dose habituelle part en 1,3 h (0,15 g/L/h)
-const QUEUE_FIN = 1 / 256;     // on arrête de tracer la queue sous ce niveau
+export const SAT_DEFAUT = 0.5;   // saturation du redose
+export const AMP_MIN = 0.15;     // une dose de plus compte toujours au moins ça
+export const CLEAR_H = 1.3;      // ordre zéro : une dose part en 1,3 h (0,15 g/L/h)
+const QUEUE_FIN = 1 / 64;        // on arrête de tracer sous ce niveau
 
-// Montée et descente adoucies : une droite se voit immédiatement comme artificielle
+// Montée adoucie : une droite se voit immédiatement comme artificielle
 const smooth = (u) => u * u * (3 - 2 * u);
 
 // Part de la dose déjà absorbée (0 → 1 sur début + montée) — utilisée par l'ordre zéro
@@ -25,43 +30,64 @@ function absorbe(k, t) {
   return smooth((t - k.d) / k.m);
 }
 
-// Valeur normalisée d'une prise unique, t en minutes depuis la prise
+// Valeur d'une prise unique, t en minutes depuis la prise, pic à 1
 export function valeur(k, t) {
-  if (t < 0 || t < k.d) return 0;                            // début : rien de perceptible
-  if (t < k.d + k.m) return smooth((t - k.d) / k.m);         // montée 0 → 1
-  if (t < k.d + k.m + k.p) return 1;                         // plateau
-  const finEffets = k.d + k.m + k.p + k.s;
-  if (t < finEffets) {                                       // descente 1 → RESIDU
-    const u = (t - (k.d + k.m + k.p)) / k.s;
-    return RESIDU + (1 - RESIDU) * (1 - smooth(u));
+  if (t < 0 || t < k.d) return 0;                       // début : rien de perceptible
+  if (t < k.d + k.m) return smooth((t - k.d) / k.m);    // montée 0 → 1
+  const finPlateau = k.d + k.m + k.p;
+  if (t < finPlateau) return 1;                         // plateau
+  const hl = k.hl * 60;
+  if (k.elim === 'lin') {                               // alcool : décroissance constante
+    return Math.max(0, 1 - (t - finPlateau) / (CLEAR_H * 60));
   }
-  const dt = t - finEffets;                                  // queue
-  if (k.elim === 'lin') return Math.max(0, RESIDU * (1 - dt / (CLEAR_H * 60)));
-  return RESIDU * Math.pow(2, -dt / (k.hl * 60));
+  const drop = k.drop || 1;
+  const finEffets = finPlateau + k.s;
+  if (t < finEffets) return Math.pow(2, -((t - finPlateau) * drop) / hl);
+  // Après les effets, la demi-vie seule, en repartant du niveau atteint
+  const seuil = Math.pow(2, -(k.s * drop) / hl);
+  return seuil * Math.pow(2, -(t - finEffets) / hl);
 }
 
-// Durée totale à couvrir, queue comprise (minutes). Sert aussi à savoir jusqu'où remonter
-// dans les prises passées pour dessiner une fenêtre.
+// Durée totale à couvrir, queue comprise (minutes)
 export function dureeTotale(k) {
   const effets = k.d + k.m + k.p + k.s;
-  if (k.elim === 'lin') return effets + CLEAR_H * 60;
-  const n = Math.log2(RESIDU / QUEUE_FIN);                   // ~4,4 demi-vies
-  return effets + Math.max(0, n) * k.hl * 60;
+  if (k.elim === 'lin') return k.d + k.m + k.p + CLEAR_H * 60;
+  const seuil = Math.pow(2, -(k.s * (k.drop || 1)) / (k.hl * 60));
+  if (seuil <= QUEUE_FIN) return effets;
+  return effets + Math.log2(seuil / QUEUE_FIN) * k.hl * 60;
 }
 
-// Cumul des cinétiques exponentielles à l'instant ts (ms). prises = [{ timestamp, k }]
-export function brut(prises, ts) {
+// Amplitude d'une prise : réduite par ce qui est déjà présent au moment où on la prend.
+// prises doit être trié par timestamp croissant.
+export function amplitudes(prises) {
+  const amp = [];
+  for (let i = 0; i < prises.length; i++) {
+    const k = prises[i].k;
+    if (!k) { amp.push(0); continue; }
+    let present = 0;
+    for (let j = 0; j < i; j++) {
+      if (!prises[j].k) continue;
+      present += amp[j] * valeur(prises[j].k, (prises[i].timestamp - prises[j].timestamp) / 60000);
+    }
+    const sat = k.sat ?? SAT_DEFAUT;
+    amp.push(Math.max(AMP_MIN, 1 - sat * present));
+  }
+  return amp;
+}
+
+// Cumul des cinétiques exponentielles à l'instant ts (ms)
+export function brut(prises, ts, amp) {
   let s = 0;
-  for (const p of prises) {
-    if (!p.k) continue;
-    s += valeur(p.k, (ts - p.timestamp) / 60000);
+  for (let i = 0; i < prises.length; i++) {
+    if (!prises[i].k) continue;
+    s += amp[i] * valeur(prises[i].k, (ts - prises[i].timestamp) / 60000);
   }
   return s;
 }
 
-// Ordre zéro : réserve commune remplie par l'absorption de chaque prise, vidée à débit constant.
-// pasMin : finesse de la simulation, en minutes.
-export function brutLineaire(prises, t0, ts, pasMin = 2) {
+// Ordre zéro : réserve commune remplie par l'absorption, vidée à débit constant. L'alcool ne
+// superpose pas — trois verres mettent trois fois plus de temps à partir qu'un seul.
+export function brutLineaire(prises, amp, t0, ts, pasMin = 2) {
   if (!prises.length) return 0;
   const debit = 1 / (CLEAR_H * 60);
   let pool = 0;
@@ -69,8 +95,9 @@ export function brutLineaire(prises, t0, ts, pasMin = 2) {
   const pas = pasMin * 60000;
   for (let t = prec; t <= ts; t += pas) {
     let entree = 0;
-    for (const p of prises) {
-      entree += absorbe(p.k, (t - p.timestamp) / 60000) - absorbe(p.k, (prec - p.timestamp) / 60000);
+    for (let i = 0; i < prises.length; i++) {
+      entree += amp[i] * (absorbe(prises[i].k, (t - prises[i].timestamp) / 60000)
+        - absorbe(prises[i].k, (prec - prises[i].timestamp) / 60000));
     }
     pool = Math.max(0, pool + entree - debit * pasMin);
     prec = t;
@@ -80,13 +107,20 @@ export function brutLineaire(prises, t0, ts, pasMin = 2) {
 
 // Série de points pour le graphe, entre t0 et t1 (ms)
 export function serie(prises, t0, t1, nbPoints = 240) {
+  const tri = [...prises].sort((a, b) => a.timestamp - b.timestamp);
+  const amp = amplitudes(tri);
+  const lin = []; const ampLin = [];
+  const exp = []; const ampExp = [];
+  tri.forEach((p, i) => {
+    if (!p.k) return;
+    if (p.k.elim === 'lin') { lin.push(p); ampLin.push(amp[i]); }
+    else { exp.push(p); ampExp.push(amp[i]); }
+  });
   const pas = (t1 - t0) / nbPoints;
-  const lin = prises.filter((p) => p.k?.elim === 'lin');
-  const exp = prises.filter((p) => p.k && p.k.elim !== 'lin');
   const pts = [];
   for (let i = 0; i <= nbPoints; i++) {
     const ts = t0 + i * pas;
-    pts.push({ ts, v: brut(exp, ts) + (lin.length ? brutLineaire(lin, t0, ts) : 0) });
+    pts.push({ ts, v: brut(exp, ts, ampExp) + (lin.length ? brutLineaire(lin, ampLin, t0, ts) : 0) });
   }
   return pts;
 }
@@ -103,12 +137,23 @@ export function maxSerie(pts) {
 
 export function resolveKinetic(kid, customKinetics = []) {
   if (!kid) return null;
-  if (kid.startsWith('base:')) return BASE_BY_ID[kid.slice(5)] || null;
+  if (kid.startsWith('base:')) {
+    const id = kid.slice(5);
+    // 1.67 : quelques voies ont été corrigées, les prises pointent encore sur l'ancien nom
+    return BASE_BY_ID[id] || BASE_BY_ID[ID_MIGRATION[id]] || null;
+  }
   if (kid.startsWith('custom:')) {
     const id = kid.slice(7);
     return customKinetics.find((k) => k.id === id) || null;
   }
   return null;
+}
+
+// Identifiant à enregistrer : la forme à jour, pour que les anciennes prises convergent
+export function canonKinetic(kid) {
+  if (!kid || !kid.startsWith('base:')) return kid;
+  const id = kid.slice(5);
+  return ID_MIGRATION[id] ? `base:${ID_MIGRATION[id]}` : kid;
 }
 
 export function kineticLabel(kid, customKinetics = []) {
@@ -118,25 +163,9 @@ export function kineticLabel(kid, customKinetics = []) {
   return ROUTE_LABELS[k.route] || k.route;   // dans une substance, la voie suffit
 }
 
-// Deux cinétiques perso sont « identiques » si leurs valeurs le sont (le nom et l'id diffèrent
-// d'un appareil à l'autre) — utilisé à l'import pour ne pas dupliquer.
+// Deux cinétiques perso sont « identiques » si leurs valeurs le sont — utilisé à l'import
 export function memeCinetique(a, b) {
   return ['d', 'm', 'p', 's', 'hl', 'elim'].every((f) => a?.[f] === b?.[f]);
-}
-
-// Fenêtre adaptée à un jeu de cinétiques : assez large pour montrer la plus longue,
-// bornée pour rester lisible. Renvoie une durée en ms.
-export function fenetreAdaptee(ks) {
-  const H = 3600000;
-  if (!ks.length) return 24 * H;
-  const maxEffets = Math.max(...ks.map((k) => k.d + k.m + k.p + k.s));
-  const h = (maxEffets / 60) * 2.5;
-  if (h <= 3) return 3 * H;
-  if (h <= 6) return 6 * H;
-  if (h <= 12) return 12 * H;
-  if (h <= 24) return 24 * H;
-  if (h <= 48) return 48 * H;
-  return 7 * 24 * H;
 }
 
 export const FENETRES = [

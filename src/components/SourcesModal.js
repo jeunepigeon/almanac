@@ -30,9 +30,9 @@ export default function SourcesModal({ visible, onClose }) {
 
 const styles = StyleSheet.create({
   overlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.75)', alignItems: 'center', justifyContent: 'center', padding: theme.spacing.lg },
-  card: { width: '100%', maxWidth: 400, backgroundColor: theme.colors.surface, borderRadius: 10, padding: theme.spacing.lg, borderWidth: StyleSheet.hairlineWidth, borderColor: theme.colors.border },
+  card: { width: '100%', maxWidth: 420, backgroundColor: theme.colors.surface, borderRadius: 10, padding: theme.spacing.lg + 2, borderWidth: StyleSheet.hairlineWidth, borderColor: theme.colors.border },
   title: { color: theme.colors.text, fontSize: theme.font.sizes.md, fontWeight: '600', textAlign: 'center', marginBottom: theme.spacing.md, letterSpacing: 0.3 },
-  p: { color: theme.colors.textMuted, fontSize: theme.font.sizes.sm, fontWeight: '300', lineHeight: 19, marginBottom: theme.spacing.md },
+  p: { color: theme.colors.textMuted, fontSize: theme.font.sizes.xs, fontWeight: '300', lineHeight: 17, marginBottom: theme.spacing.md },
   btn: { alignSelf: 'flex-end', paddingTop: theme.spacing.xs, paddingHorizontal: theme.spacing.sm },
   close: { color: theme.colors.text, fontSize: theme.font.sizes.md, fontWeight: '300' },
 });

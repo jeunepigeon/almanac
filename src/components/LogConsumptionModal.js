@@ -20,7 +20,7 @@ import { useStore } from '../store';
 import { formatDate, formatTime, startOfDay } from '../utils/dates';
 import SubstanceIcon from './SubstanceIcon';
 import { formatDosage } from './SubstancePicker';
-import { resolveKinetic } from '../utils/kinetics';
+import { resolveKinetic, canonKinetic } from '../utils/kinetics';
 import { ROUTE_LABELS } from '../data/kinetics';
 
 const EMPTY = [];
@@ -124,7 +124,7 @@ export default function LogConsumptionModal({
       const n = Number(cleanedDosage);
       if (Number.isFinite(n)) dosageValue = n;
     }
-    onSubmit({ timestamp: date.getTime(), dosage: dosageValue, notes: notes.trim() || null, kineticId: kineticId ?? null });
+    onSubmit({ timestamp: date.getTime(), dosage: dosageValue, notes: notes.trim() || null, kineticId: canonKinetic(kineticId) ?? null });
   };
 
   const color = substance?.color || theme.colors.text;

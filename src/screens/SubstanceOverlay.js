@@ -16,7 +16,7 @@ import { theme } from '../theme';
 import { useStore } from '../store';
 import { useSubstancePages } from './SubstanceScreen';
 
-const TABS = ['calendar', 'history', 'stats', 'kinetics'];
+const TABS = ['calendar', 'kinetics', 'history', 'stats'];
 const AnimatedPager = Reanimated.createAnimatedComponent(PagerView);
 export const SLIDE_MS = 280;               // = vitesse du défilement entre les pages
 const SLIDE_EASE = Easing.out(Easing.cubic);

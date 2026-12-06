@@ -9,7 +9,7 @@ import { theme } from '../theme';
 import { useStore, EMPTY_LIST } from '../store';
 import { getIconById } from '../icons';
 import SubstanceIcon from '../components/SubstanceIcon';
-import { formatDateLong, formatTime } from '../utils/dates';
+import { formatDateLong, formatTime, formatDateTime } from '../utils/dates';
 import LiveCounter from '../components/LiveCounter';
 import ReorgBar from '../components/ReorgBar';
 import TopCounter from '../components/TopCounter';
@@ -39,8 +39,8 @@ function dayKeyOf(ts) {
   return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
 }
 
-const TAB_IDS = ['calendar', 'history', 'stats', 'kinetics'];
-const TAB_LABELS = ['Calendrier', 'Recherche', 'Stats', 'Cinétique'];
+const TAB_IDS = ['calendar', 'kinetics', 'history', 'stats'];
+const TAB_LABELS = ['Calendrier', 'Cinétique', 'Recherche', 'Stats'];
 
 export function useSubstancePages({ sub, activeTab, goTab, visited = {}, onBack, pos, onCalendarPlaced = null }) {
   const navigation = useNavigation();
@@ -243,7 +243,7 @@ export function useSubstancePages({ sub, activeTab, goTab, visited = {}, onBack,
       <ConfirmModal
         visible={!!pendingDelete}
         title="Supprimer cette prise ?"
-        message={pendingDelete ? `${substance.name} · ${formatTime(pendingDelete.timestamp)}\nLa prise sera supprimée définitivement.` : ''}
+        message={pendingDelete ? `${substance.name} · ${formatDateTime(pendingDelete.timestamp)}\nLa prise sera supprimée définitivement.` : ''}
         cancelLabel="Annuler"
         confirmLabel="Supprimer"
         destructive

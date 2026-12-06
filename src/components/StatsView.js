@@ -601,15 +601,15 @@ function Metric({ value, label }) {
 }
 
 // 1.63 : nom d'une catégorie = ses substances séparées par « • », à sa couleur (comme le + des bandeaux)
-// 1.66 : une catégorie n'a pas de nom. Elle se lit à sa couleur et au nombre de points :
-// un point par substance du groupe, donc trois points pour trois substances.
+// 1.67 : une catégorie n'a pas de nom. Une languette à sa couleur, de largeur fixe, avec autant
+// de points évidés que de substances dans le groupe.
 function CatLabel({ names, color, on }) {
   return (
-    <View style={styles.pieCatDots}>
+    <View style={[styles.pieCatDots, { backgroundColor: on ? color : theme.colors.surfaceAlt }]}>
       {names.map((n, i) => (
         <View
           key={`${n}-${i}`}
-          style={[styles.pieCatDot, { backgroundColor: on ? color : theme.colors.textFaint }]}
+          style={[styles.pieCatDot, { backgroundColor: on ? theme.colors.background : theme.colors.textFaint }]}
         />
       ))}
     </View>
@@ -680,8 +680,12 @@ const styles = StyleSheet.create({
   pieCheckboxList: { paddingLeft: theme.spacing.sm, gap: 4 },
   pieCheckboxRow: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingVertical: 3 },
   pieCheckboxBox: { width: 14, height: 14, borderRadius: 3, borderWidth: 1, borderColor: theme.colors.textMuted, justifyContent: 'center', alignItems: 'center' },
-  pieCatDots: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 5 },
-  pieCatDot: { width: 7, height: 7, borderRadius: 3.5 },
+  // Languette de largeur fixe : toutes les catégories se ressemblent, seuls les points changent
+  pieCatDots: {
+    width: 72, height: 11, borderRadius: 999, flexDirection: 'row',
+    alignItems: 'center', justifyContent: 'center', gap: 4,
+  },
+  pieCatDot: { width: 5, height: 5, borderRadius: 2.5 },
   pieSep: { height: StyleSheet.hairlineWidth, backgroundColor: theme.colors.border, marginVertical: 5 },
   pieCheckboxLabel: { flex: 1, color: theme.colors.text, fontSize: 11, fontWeight: '300' },
   pieCheckboxLabelOff: { color: theme.colors.textFaint },

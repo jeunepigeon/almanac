@@ -1,7 +1,7 @@
 // Graphe de cinétique (1.64) — style arrêté sur planche :
 //   aire pleine sous la courbe, trait d'épaisseur uniforme, point plein à chaque prise,
 //   plein jusqu'à maintenant puis pointillé, grille toutes les 6 h, repère pointillé à 1,
-//   verticale « maintenant ». L'axe vertical s'adapte, avec 1 = dose habituelle au minimum.
+//   verticale « maintenant », bien marquée. L'axe vertical s'adapte, avec 1 = une prise.
 import React, { useMemo } from 'react';
 import { View, Dimensions } from 'react-native';
 import Svg, { Path, Circle, Line, Text as SvgText, G } from 'react-native-svg';
@@ -92,7 +92,7 @@ export default function KineticChart({
       {/* maintenant */}
       <Line
         x1={X(now)} y1={padT - 4} x2={X(now)} y2={padT + h}
-        stroke={theme.colors.text} strokeWidth={1} opacity={0.5}
+        stroke={theme.colors.text} strokeWidth={2.5} opacity={0.9}
       />
 
       {/* un point plein par prise */}

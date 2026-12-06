@@ -3,7 +3,7 @@ import { View, Text, StyleSheet, FlatList, TouchableOpacity } from 'react-native
 import Ionicons from '@expo/vector-icons/Ionicons';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { theme } from '../theme';
-import { formatDateLong, formatTime } from '../utils/dates';
+import { formatDateLong, formatTime, formatDateTime } from '../utils/dates';
 import { getIconById } from '../icons';
 import SubstanceIcon from './SubstanceIcon';
 import LiveCounter from './LiveCounter';
@@ -93,7 +93,7 @@ export default function DayDetailModal({
         visible={!!pendingDelete}
         title="Supprimer cette prise ?"
         message={pendingDelete
-          ? `${pendingDelete.sub.name} · ${formatTime(pendingDelete.item.timestamp)}\nLa prise sera supprimée définitivement.`
+          ? `${pendingDelete.sub.name} · ${formatDateTime(pendingDelete.item.timestamp)}\nLa prise sera supprimée définitivement.`
           : ''}
         cancelLabel="Annuler"
         confirmLabel="Supprimer"
