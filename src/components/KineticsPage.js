@@ -121,14 +121,21 @@ export default function KineticsPage({ mode = 'substance', substance = null }) {
         </>
       ) : (
         <>
-          <KineticChart prises={prises} fenetreH={fenetreH} color={color} />
+          {/* 1.70 : période vide — le message se pose sur la zone du graphe, pas dessous */}
+          <View>
+            <KineticChart prises={prises} fenetreH={fenetreH} color={color} />
+            {prises.length === 0 && (
+              <View pointerEvents="none" style={styles.videGraphe}>
+                <Text style={styles.aide}>
+                  Aucune prise sur cette période.{'\n'}
+                  Ce n’est pas une erreur, il n’y a simplement rien à tracer.
+                </Text>
+              </View>
+            )}
+          </View>
 
-          <Text style={styles.sect}>Prises sur la période</Text>
-          {prises.length === 0 ? (
-            <Text style={styles.aide}>
-              Aucune prise sur cette période. Ce n’est pas une erreur, il n’y a simplement rien à tracer.
-            </Text>
-          ) : prises.map((p, i) => (
+          {prises.length > 0 && <Text style={styles.sect}>Prises sur la période</Text>}
+          {prises.map((p, i) => (
             <View key={`${p.timestamp}-${i}`} style={styles.prise}>
               <Text style={styles.priseH}>{heureTxt(p.timestamp)}</Text>
               <Text style={styles.priseS} numberOfLines={1}>
@@ -175,7 +182,8 @@ const styles = StyleSheet.create({
   zoneVide: { minHeight: 220, alignItems: 'center', justifyContent: 'center', paddingHorizontal: theme.spacing.lg },
   videTxt: { color: theme.colors.textFaint, fontSize: theme.font.sizes.sm, fontWeight: '300', lineHeight: 19, textAlign: 'center' },
   sect: { color: theme.colors.textMuted, fontSize: theme.font.sizes.xs, fontWeight: '400', letterSpacing: 0.5, textTransform: 'uppercase', borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: theme.colors.border, paddingTop: theme.spacing.md, marginTop: theme.spacing.md },
-  aide: { color: theme.colors.textFaint, fontSize: theme.font.sizes.sm, fontWeight: '300', lineHeight: 18, marginTop: theme.spacing.sm },
+  aide: { color: theme.colors.textFaint, fontSize: theme.font.sizes.sm, fontWeight: '300', lineHeight: 18, textAlign: 'center' },
+  videGraphe: { ...StyleSheet.absoluteFillObject, alignItems: 'center', justifyContent: 'center', paddingHorizontal: theme.spacing.lg },
   prise: { flexDirection: 'row', alignItems: 'center', gap: theme.spacing.sm, paddingVertical: 5 },
   priseH: { color: theme.colors.text, fontSize: theme.font.sizes.sm, fontWeight: '300', minWidth: 42 },
   priseS: { flex: 1, color: theme.colors.textMuted, fontSize: theme.font.sizes.sm, fontWeight: '300' },

@@ -13,7 +13,8 @@ export default function SourcesModal({ visible, onClose }) {
 
           <Text style={styles.p}>
             Ces courbes sont à titre d&apos;information seulement. Elles représentent la cinétique,
-            pas l&apos;effet ressenti, et ne prédisent en rien si une prise est sans risque.
+            pas l&apos;effet ressenti,{'\n'}
+            et ne prédisent en rien si une prise est sans risque.
           </Text>
           <Text style={styles.p}>
             Sources : PsychonautWiki, TripSit, littérature pharmacologique.
