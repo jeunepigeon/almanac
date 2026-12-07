@@ -120,9 +120,15 @@ export function formatDurationShort(timestamp, now = Date.now()) {
   return `${y} an${y > 1 ? 's' : ''} ${Math.floor((diff % MS_PER_YEAR) / MS_PER_MONTH)} mois`;
 }
 
-export function getTickInterval(timestamp, now = Date.now()) {
+// 1.79 : la cadence suit ce que le texte affiche réellement, pas l'ancienneté de la prise.
+// Avant, tout ce qui datait de moins de 24 h se rafraîchissait chaque seconde — y compris un
+// « 2 h 05 » qui ne bouge qu'à la minute. Dans une liste, chaque ligne re-rendait 60 fois par
+// minute pour rien. Le format long montre les secondes sous 1 h, le court sous 1 min.
+export function getTickInterval(timestamp, now = Date.now(), court = false) {
   if (!timestamp) return 60_000;
   const diff = now - timestamp;
-  if (diff < MS_PER_DAY) return 1_000;
-  return 60_000;
+  const seuilSecondes = court ? MS_PER_MIN : MS_PER_HOUR;
+  if (diff < seuilSecondes) return 1_000;
+  // calé sur la prochaine frontière de minute : le texte change pile quand il doit changer
+  return MS_PER_MIN - ((now - timestamp) % MS_PER_MIN) || MS_PER_MIN;
 }

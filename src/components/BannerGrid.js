@@ -640,11 +640,6 @@ const styles = StyleSheet.create({
   lineRight: { position: 'absolute', top: 0, bottom: 0, right: 0, width: StyleSheet.hairlineWidth, backgroundColor: theme.colors.border },
   copy: { position: 'absolute', overflow: 'hidden', backgroundColor: theme.colors.background, zIndex: 10, elevation: 10 },
   copyLine: { borderWidth: 1, borderColor: '#FFFFFF' },
-  frame: {
-    position: 'absolute', zIndex: 5, elevation: 5,
-    borderWidth: 1.5, borderStyle: 'dashed', borderColor: '#9A9A9A', borderRadius: 8,
-    backgroundColor: 'rgba(14,14,14,0.85)', alignItems: 'center', justifyContent: 'center',
-  },
   veil: { backgroundColor: theme.colors.background, zIndex: 4, elevation: 4 },
   slot: {
     position: 'absolute', zIndex: 5, elevation: 5,

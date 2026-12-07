@@ -858,7 +858,6 @@ export default function SubstancesPage() {
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  dimmed: { opacity: theme.dim },
   rowsVeil: { position: 'absolute', left: 0, right: 0, bottom: 0, backgroundColor: theme.colors.background, zIndex: 14, elevation: 14 },
   slot: {
     position: 'absolute', zIndex: 15, elevation: 15,
@@ -872,56 +871,11 @@ const styles = StyleSheet.create({
     backgroundColor: theme.colors.text, borderRadius: 4, paddingVertical: 12, paddingHorizontal: theme.spacing.lg,
   },
   firstBtnText: { color: theme.colors.background, fontSize: theme.font.sizes.md, fontWeight: '500', letterSpacing: 0.5 },
-
-  bannerPress: {},
-  banner: {
-    alignItems: 'center',
-    paddingVertical: theme.spacing.lg,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: theme.colors.border,
-  },
-  colorBannerContent: { alignItems: 'center', justifyContent: 'center', alignSelf: 'stretch' },
   rowWiggle: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12 },
   rowTools: { flexDirection: 'row', alignItems: 'center', gap: theme.spacing.sm },
-  bannerTrash: {
-    position: 'absolute', right: theme.spacing.lg, top: 0, bottom: 0,
-    justifyContent: 'center', padding: theme.spacing.xs, zIndex: 2,
-  },
   // 1.40 : cloche à gauche, en miroir de la poubelle
-  bannerBell: {
-    position: 'absolute', left: theme.spacing.lg, top: 0, bottom: 0,
-    justifyContent: 'center', padding: theme.spacing.xs, zIndex: 2,
-  },
   catNames: { fontSize: theme.font.sizes.md, fontWeight: '300', letterSpacing: 0.3 },
   catSep: { fontWeight: '900', fontSize: theme.font.sizes.lg },
-  bannerLabel: {
-    color: theme.colors.textMuted,
-    fontSize: theme.font.sizes.xs,
-    fontWeight: '300',
-    letterSpacing: 1.5,
-    textTransform: 'uppercase',
-    marginBottom: theme.spacing.xs,
-  },
-  bannerCounterWrap: {
-    minHeight: 36, justifyContent: 'center', alignItems: 'center',
-    paddingHorizontal: theme.spacing.md, width: '100%',
-  },
-  bannerCounter: {
-    color: theme.colors.text,
-    fontSize: theme.font.sizes.xl,
-    fontWeight: '300',
-    letterSpacing: 0.5,
-    fontVariant: ['tabular-nums'],
-    textAlign: 'center',
-  },
-  bannerEmptyHint: {
-    color: theme.colors.textFaint,
-    fontSize: theme.font.sizes.xs,
-    fontWeight: '300',
-    letterSpacing: 0.5,
-    fontStyle: 'italic',
-    marginTop: theme.spacing.xs,
-  },
 
   // 1.27 : marges réduites pour laisser ~20 caractères au nom (limite de saisie : 20)
   row: {

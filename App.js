@@ -13,6 +13,7 @@ import { initDb } from './src/db';
 import { useStore } from './src/store';
 import AppLock from './src/components/AppLock';
 import UpdateNotice from './src/components/UpdateNotice';
+import PerfOverlay from './src/components/PerfOverlay';
 import { configureNotifications, startNotificationSync, readNotificationTarget } from './src/utils/notifications';
 
 const navRef = createNavigationContainerRef();
@@ -140,6 +141,8 @@ export default function App() {
     <AppLock />
     {/* Message « Almanac mis à jour » (une fois par version, après déverrouillage) */}
     <UpdateNotice />
+    {/* 1.80 : compteur de performance (debug) — tout en haut de la pile, au-dessus du reste */}
+    <PerfOverlay />
     </GestureHandlerRootView>
   );
 }

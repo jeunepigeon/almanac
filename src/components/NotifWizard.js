@@ -274,7 +274,6 @@ const styles = StyleSheet.create({
   titleWrap: { flex: 1, alignItems: 'center' },
   title: { color: theme.colors.text, fontSize: theme.font.sizes.md, fontWeight: '600', letterSpacing: 0.3 },
   list: { flexGrow: 0, flexShrink: 1 },
-  emptyWrap: { height: 200, justifyContent: 'center' },
   centerFill: { flex: 1, justifyContent: 'center', alignItems: 'center' },
   // Lignes en haut, bouton + en bas (1.29) ; messages vides et confirmation centrés
   bodyFixed: { height: 292, justifyContent: 'space-between' },
@@ -306,6 +305,4 @@ const styles = StyleSheet.create({
   actionBtn: { paddingVertical: theme.spacing.sm, paddingHorizontal: theme.spacing.md },
   actionMuted: { color: theme.colors.textMuted, fontSize: theme.font.sizes.md, letterSpacing: 1 },
   actionDanger: { color: theme.colors.danger, fontSize: theme.font.sizes.md, fontWeight: '600', letterSpacing: 1 },
-  closeBtn: { alignSelf: 'center', paddingVertical: theme.spacing.sm, paddingHorizontal: theme.spacing.xl, marginTop: theme.spacing.sm },
-  closeText: { color: theme.colors.text, fontSize: theme.font.sizes.md, fontWeight: '600', letterSpacing: 1 },
 });

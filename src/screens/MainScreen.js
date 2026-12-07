@@ -57,9 +57,16 @@ export default function MainScreen() {
   const [lastGlobal, setLastGlobal] = useState(1); // dernier onglet de Global affiché (page 1 à 4)
   // Pages construites à la 1re visite, puis toutes peu après (prêtes au glisser)
   const [gVisited, setGVisited] = useState({ calendar: true });
+  // 1.79 : une page à la fois. Avant, Recherche, Cinétiques et Stats étaient construites dans
+  // le même setState, donc dans la même frame : un à-coup garanti une demi-seconde après l'arrivée.
   useEffect(() => {
-    const t = setTimeout(() => setGVisited({ calendar: true, history: true, stats: true, kinetics: true }), 600);
-    return () => clearTimeout(t);
+    const ajoute = (t) => setGVisited((v) => (v[t] ? v : { ...v, [t]: true }));
+    const ts = [
+      setTimeout(() => ajoute('history'), 600),
+      setTimeout(() => ajoute('kinetics'), 900),
+      setTimeout(() => ajoute('stats'), 1200),
+    ];
+    return () => ts.forEach(clearTimeout);
   }, []);
 
   // Position du défilement (fil d'affichage) : 0 = liste, 1 à 4 = onglets
@@ -295,7 +302,6 @@ const styles = StyleSheet.create({
   appName: { color: theme.colors.textMuted, fontSize: theme.font.sizes.sm, letterSpacing: 2, textTransform: 'lowercase' },
   titleTab: { paddingHorizontal: theme.spacing.sm },
   titleText: { fontSize: theme.font.sizes.md, fontWeight: '300', letterSpacing: 1 },
-  iconButton: { padding: theme.spacing.xs },
   settingBtn: { padding: theme.spacing.xs },
   settingText: {
     color: theme.colors.textMuted,
@@ -318,11 +324,7 @@ const styles = StyleSheet.create({
   pagerWrap: { flex: 1, backgroundColor: theme.colors.background },
   pager: { flex: 1 },
   page: { flex: 1 },
-  fill: { flex: 1 },
-  hidden: { display: 'none' },
   gHeader: { position: 'absolute', top: 0, left: 0, right: 0, backgroundColor: theme.colors.background },
-  fabWrap: { ...StyleSheet.absoluteFillObject },
-  subTop: { position: 'absolute', top: 0, left: 0, right: 0, paddingTop: 34, backgroundColor: theme.colors.background, zIndex: 50, elevation: 50 },
   // Barre de réorganisation de la liste (même aspect que celle des compteurs) : bas aligné sur la
   // ligne partager · points · cloche, déborde vers le haut
   reorgBar: {

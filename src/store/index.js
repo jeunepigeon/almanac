@@ -71,6 +71,7 @@ const EXTRA_COUNTERS_KEY = 'almanac.extraCounters'; // 1.40 : compteurs ajoutés
 const CUSTOM_BANNERS_KEY = 'almanac.customBanners'; // 1.41 : bandeaux personnalisés [{ id, name, subIds }]
 const BANNER_COLUMNS_KEY = 'almanac.bannerColumns'; // 1.48 : bandeaux sur 1 ou 2 colonnes
 const CUSTOM_KINETICS_KEY = 'almanac.customKinetics'; // 1.64 : cinétiques perso [{ id, name, d, m, p, s, hl, elim, dose, unit, from }]
+const PERF_OVERLAY_KEY = 'almanac.perfOverlay';       // 1.80 : compteur de performance (debug)
 const SUB_KINETICS_KEY = 'almanac.subKinetics';       // 1.64 : { [subId]: { ids: ['base:…'], fav: 'base:…' | null } }
 
 // Notifications de paliers (1.25). Une règle = { target: 'all' | 'color' | 'sub', key, palier }
@@ -132,6 +133,9 @@ export const useStore = create((set, get) => ({
   // il survit à un éventuel remontage de la page Substances (suppression, couleur, icône…)
   reorderMode: false,
   setReorderMode: (on) => set({ reorderMode: !!on }),
+  // 1.80 : compteur de performance (Paramètres › Debug)
+  perfOverlay: false,
+  setPerfOverlay: (on) => { set({ perfOverlay: !!on }); setJSON(PERF_OVERLAY_KEY, !!on); },
   // 1.50 : « Terminé » de la barre (posée dans l'en-tête principal) → la liste enregistre et sort
   listFinishTick: 0,
   requestListFinish: () => set((s) => ({ listFinishTick: s.listFinishTick + 1 })),
@@ -468,7 +472,7 @@ export const useStore = create((set, get) => ({
 
   loadAll: async () => {
     // Lectures en parallèle (avant : l'une après l'autre)
-    const [all, rawCons, snapshots, colorBannersRaw, notifRules, appLockEnabled, sobrePref, extraCounters, customBanners, bannerColumns, customKinetics, subKinetics] = await Promise.all([
+    const [all, rawCons, snapshots, colorBannersRaw, notifRules, appLockEnabled, sobrePref, extraCounters, customBanners, bannerColumns, customKinetics, subKinetics, perfOverlay] = await Promise.all([
       dbGetSubstances({ includeArchived: true }),
       dbGetAllConsumptions(),
       dbGetAllSnapshots(),
@@ -481,6 +485,7 @@ export const useStore = create((set, get) => ({
       getJSON(BANNER_COLUMNS_KEY, 1),
       getJSON(CUSTOM_KINETICS_KEY, []),
       getJSON(SUB_KINETICS_KEY, {}),
+      getJSON(PERF_OVERLAY_KEY, false),
     ]);
     // 1.40 : jamais réglé → affiché si l'app contient déjà des données (il l'était avant), sinon
     // masqué (nouvelle installation : aucun bandeau au départ)
@@ -505,6 +510,7 @@ export const useStore = create((set, get) => ({
       colorBanners,
       bannerColumns: bannerColumns === 2 ? 2 : 1,
       customKinetics: Array.isArray(customKinetics) ? customKinetics : [],
+      perfOverlay: !!perfOverlay,
       subKinetics: (subKinetics && typeof subKinetics === 'object') ? subKinetics : {},
       notifRules: normalizeRules(notifRules),
       appLockEnabled: !!appLockEnabled,

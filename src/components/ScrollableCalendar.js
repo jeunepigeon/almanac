@@ -118,6 +118,8 @@ function MarkersGrid({ markers }) {
   );
 }
 
+const SANS_MARQUEUR = [];   // 1.79 : identité stable, sinon le memo de DayCell ne sert à rien
+
 const DayCell = memo(function DayCell({ date, markers, isToday, isFuture, isSober, onPress, flashColor, flashNonce }) {
   const flash = useRef(new Animated.Value(0)).current;
   // Couleur du flash gardée localement : l'overlay reste monté jusqu'à la FIN du fondu
@@ -165,26 +167,30 @@ const DayCell = memo(function DayCell({ date, markers, isToday, isFuture, isSobe
 });
 
 const MonthGrid = memo(function MonthGrid({ year, month, markersByDay, onDayPress, showSoberFill, todayTime, flashKey, flashColor, flashNonce }) {
-  const firstDay = new Date(year, month, 1);
-  const startWeekday = (firstDay.getDay() + 6) % 7;
-  const daysInMonth = new Date(year, month + 1, 0).getDate();
-  const totalCells = Math.ceil((startWeekday + daysInMonth) / 7) * 7;
-
-  const cells = [];
-  for (let i = 0; i < totalCells; i++) {
-    const dayNum = i - startWeekday + 1;
-    if (dayNum < 1 || dayNum > daysInMonth) {
-      cells.push({ key: `e${i}`, date: null });
-    } else {
-      const date = new Date(year, month, dayNum);
-      const key = dayKeyOf(date);
-      const markers = markersByDay[key] || [];
-      const isToday = date.getTime() === todayTime;
-      const isFuture = date.getTime() > todayTime;
-      const isSober = showSoberFill && !isFuture && !isToday && markers.length === 0;
-      cells.push({ key, date, markers, isToday, isFuture, isSober, timestamp: date.getTime() });
+  // 1.79 : la grille se recalculait à chaque rendu du mois, y compris quand seul un flash
+  // d'un autre mois avait changé. 42 cases, 42 Date, à chaque fois.
+  const cells = useMemo(() => {
+    const firstDay = new Date(year, month, 1);
+    const startWeekday = (firstDay.getDay() + 6) % 7;
+    const daysInMonth = new Date(year, month + 1, 0).getDate();
+    const totalCells = Math.ceil((startWeekday + daysInMonth) / 7) * 7;
+    const out = [];
+    for (let i = 0; i < totalCells; i++) {
+      const dayNum = i - startWeekday + 1;
+      if (dayNum < 1 || dayNum > daysInMonth) {
+        out.push({ key: `e${i}`, date: null });
+      } else {
+        const date = new Date(year, month, dayNum);
+        const key = dayKeyOf(date);
+        const markers = markersByDay[key] || SANS_MARQUEUR;
+        const isToday = date.getTime() === todayTime;
+        const isFuture = date.getTime() > todayTime;
+        const isSober = showSoberFill && !isFuture && !isToday && markers.length === 0;
+        out.push({ key, date, markers, isToday, isFuture, isSober, timestamp: date.getTime() });
+      }
     }
-  }
+    return out;
+  }, [year, month, markersByDay, showSoberFill, todayTime]);
 
   return (
     <View style={styles.monthWrap}>
@@ -199,7 +205,7 @@ const MonthGrid = memo(function MonthGrid({ year, month, markersByDay, onDayPres
           <DayCell
             key={c.key}
             date={c.date}
-            markers={c.markers || []}
+            markers={c.markers || SANS_MARQUEUR}
             isToday={c.isToday}
             isFuture={c.isFuture}
             isSober={c.isSober}
@@ -529,7 +535,9 @@ export default function ScrollableCalendar({
       todayTime={todayTime}
       flashKey={flashKey && flashKey.startsWith(`${item.year}-${pad2(item.month + 1)}-`) ? flashKey : null}
       flashNonce={flashKey && flashKey.startsWith(`${item.year}-${pad2(item.month + 1)}-`) ? flashNonce : null}
-      flashColor={flashTeinte || substanceColor || '#FFFFFF'}
+      // 1.79 : null hors du mois concerné, sinon un changement de teinte re-rend tous les mois
+      flashColor={flashKey && flashKey.startsWith(`${item.year}-${pad2(item.month + 1)}-`)
+        ? (flashTeinte || substanceColor || '#FFFFFF') : null}
     />
   ), [markersByDay, onDayPress, showSoberFill, todayTime, flashKey, flashNonce, substanceColor, flashTeinte]);
 
@@ -727,7 +735,6 @@ const styles = StyleSheet.create({
   // Point à côté du chevron pour "prise précédente/suivante" (A1 collé)
   jumpDot: { width: 5, height: 5, borderRadius: 2.5 },
   jumpDotSmall: { width: 4, height: 4, borderRadius: 2 },
-  btnDisabled: { opacity: 0.4 },
   todayBtn: {
     width: 44, height: 36, justifyContent: 'center', alignItems: 'center',
     borderRadius: 6, borderWidth: 1, borderColor: '#01C853',
@@ -835,14 +842,6 @@ const styles = StyleSheet.create({
     borderRadius: DOT_SIZE / 2,
   },
   // Styles legacy (gardés au cas où MonthCalendar les utilise)
-  markersRow: {
-    flexDirection: 'row',
-    gap: 3,
-    marginTop: 2,
-  },
-  marker: {
-    width: 5, height: 5, borderRadius: 3,
-  },
   dropdownOverlay: {
     flex: 1,
     backgroundColor: 'rgba(0,0,0,0.4)',

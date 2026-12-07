@@ -430,10 +430,6 @@ const styles = StyleSheet.create({
   closeBtn: { position: 'absolute', left: theme.spacing.md, top: 0, bottom: 0, justifyContent: 'center' },
   title: { color: theme.colors.text, fontSize: theme.font.sizes.md, fontWeight: '300', letterSpacing: 1 },
   scroll: { padding: theme.spacing.md, paddingBottom: theme.spacing.xl },
-  section: {
-    color: theme.colors.textMuted, fontSize: theme.font.sizes.xs, letterSpacing: 1.5,
-    textTransform: 'uppercase', marginBottom: theme.spacing.sm, marginLeft: 2,
-  },
   choiceOuter: { paddingVertical: 4, paddingHorizontal: 2 },
   banChoice: { borderWidth: 1, borderRadius: 10, overflow: 'hidden' },
   banCheck: { position: 'absolute', right: 12, top: 0, bottom: 0, justifyContent: 'center' },
@@ -450,10 +446,6 @@ const styles = StyleSheet.create({
   choiceName: { flex: 1, fontSize: theme.font.sizes.md, fontWeight: '300', letterSpacing: 0.5 },
   choiceCounter: { fontSize: theme.font.sizes.sm, fontWeight: '300', fontVariant: ['tabular-nums'] },
   checkSlot: { width: 22, alignItems: 'center' },
-  previewArea: {
-    minHeight: 80, justifyContent: 'center', borderRadius: 10, overflow: 'hidden',
-    borderWidth: StyleSheet.hairlineWidth, borderColor: theme.colors.border,
-  },
   emptyText: {
     color: theme.colors.textFaint, fontSize: theme.font.sizes.sm, fontStyle: 'italic',
     textAlign: 'center', paddingVertical: theme.spacing.lg,

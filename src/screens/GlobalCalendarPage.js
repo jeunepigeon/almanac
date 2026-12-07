@@ -275,9 +275,7 @@ export function useGlobalPages({ activeTab, goTab, visited = {}, pos }) {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: theme.colors.background },
   headerBox: { backgroundColor: theme.colors.background },
-  scrollContent: { paddingBottom: 60 },
   fab: {
     position: 'absolute',
     right: 20,
@@ -294,7 +292,4 @@ const styles = StyleSheet.create({
     shadowRadius: 5,
     elevation: 6,
   },
-  placeholder: { flex: 1, justifyContent: 'center', alignItems: 'center', paddingHorizontal: theme.spacing.lg },
-  placeholderText: { color: theme.colors.text, fontSize: theme.font.sizes.lg, fontWeight: '300', letterSpacing: 1, marginBottom: theme.spacing.sm },
-  placeholderHint: { color: theme.colors.textFaint, fontSize: theme.font.sizes.sm, fontWeight: '300' },
 });

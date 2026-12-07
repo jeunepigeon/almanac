@@ -308,10 +308,6 @@ const styles = StyleSheet.create({
   colorDotSelected: {
     borderColor: theme.colors.text,
   },
-  iconScroll: {
-    maxHeight: 180,
-    marginBottom: theme.spacing.lg,
-  },
   // Grille icônes 8×5 : chaque cellule prend 1/8 de la largeur, carrée.
   // Pas de gap (sinon flex-wrap casse en 7 par ligne), le padding interne de iconCellInner fait l'espacement.
   iconGridStatic: {
@@ -319,11 +315,6 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
     marginBottom: theme.spacing.lg,
     justifyContent: 'flex-start',
-  },
-  iconGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    paddingBottom: theme.spacing.sm,
   },
   iconCell: {
     width: '12.5%',

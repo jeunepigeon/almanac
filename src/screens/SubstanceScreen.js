@@ -80,11 +80,18 @@ export function useSubstancePages({ sub, activeTab, goTab, visited = {}, onBack,
   const calApi = useRef(null);   // 1.72 : { jumpToDay } exposé par le calendrier
   const customKinetics = useStore((st) => st.customKinetics);
   const subKinetics = useStore((st) => st.subKinetics);
+  // 1.73 : pas de repli sur la favorite — une prise d'avant les cinétiques affichait une voie
+  // qu'on ne lui avait jamais donnée. 1.79 : mémo par identifiant, la liste résolvait la
+  // cinétique une fois par ligne et à chaque rendu pour une poignée de résultats distincts.
+  const voies = useMemo(() => new Map(), [customKinetics]);
   const voieDe = (c) => {
-    // 1.73 : pas de repli sur la favorite ici non plus — une prise d'avant les cinétiques
-    // affichait une voie qu'on ne lui avait jamais donnée
-    const k = resolveKinetic(c.kineticId || null, customKinetics);
-    return k ? (ROUTE_LABELS[k.route] || k.name || null) : null;
+    const id = c.kineticId || null;
+    if (!id) return null;
+    if (voies.has(id)) return voies.get(id);
+    const k = resolveKinetic(id, customKinetics);
+    const v = k ? (ROUTE_LABELS[k.route] || k.name || null) : null;
+    voies.set(id, v);
+    return v;
   };
   const [dayDetail, setDayDetail] = useState(null);
   const [prefilledDate, setPrefilledDate] = useState(null);
@@ -393,37 +400,15 @@ const styles = StyleSheet.create({
     color: theme.colors.textMuted, fontSize: theme.font.sizes.xs, fontWeight: '300', letterSpacing: 0.5,
     paddingHorizontal: theme.spacing.lg, paddingTop: theme.spacing.sm, fontVariant: ['tabular-nums'],
   },
-  container: { flex: 1, backgroundColor: theme.colors.background },
   headerBox: { backgroundColor: theme.colors.background },
   // 1.50 : en-tête du haut (remplace l'en-tête d'écran de la navigation)
   topBar: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: theme.spacing.md, gap: theme.spacing.md, height: 56 },
   topBtn: { padding: 4 },
   topTitle: { flex: 1, color: theme.colors.text, fontSize: 20, fontWeight: '300', letterSpacing: 1 },
-  notFound: { color: theme.colors.textMuted, textAlign: 'center', marginTop: theme.spacing.xl },
   // 1.42 : le dernier séparateur des compteurs (avec la pilule « + ») sert de bordure basse
-  hero: {
-    alignItems: 'center', paddingTop: theme.spacing.sm, paddingHorizontal: theme.spacing.lg,
-  },
   // 1.43 : compteurs en réorganisation → le reste de la page est assombri et figé
   dimmed: { opacity: theme.dim },
   // 1.43 : logo 40 (avant 56), marges réduites → plus de place pour le calendrier
-  heroIcon: {
-    width: 40, height: 40, borderRadius: 20, borderWidth: 1.5,
-    justifyContent: 'center', alignItems: 'center', marginBottom: theme.spacing.xs + 2,
-  },
-  heroLabel: {
-    color: theme.colors.textMuted, fontSize: theme.font.sizes.xs, fontWeight: '300',
-    letterSpacing: 1.5, textTransform: 'uppercase', marginBottom: theme.spacing.xs,
-  },
-  counterWrap: {
-    minHeight: 36, justifyContent: 'center', alignItems: 'center',
-    paddingHorizontal: theme.spacing.md, width: '100%',
-  },
-  heroCounter: {
-    fontSize: theme.font.sizes.xl, fontWeight: '300', letterSpacing: 0.5,
-    fontVariant: ['tabular-nums'], textAlign: 'center', flexShrink: 1,
-  },
-  scrollContent: { paddingBottom: 120 },
   placeholder: { flex: 1, justifyContent: 'center', alignItems: 'center', paddingHorizontal: theme.spacing.lg },
   placeholderText: { color: theme.colors.textMuted, fontSize: theme.font.sizes.md, fontWeight: '300', textAlign: 'center' },
   placeholderHint: { color: theme.colors.textFaint, fontSize: theme.font.sizes.sm, fontWeight: '300', textAlign: 'center', marginTop: theme.spacing.sm },
@@ -434,20 +419,6 @@ const styles = StyleSheet.create({
     letterSpacing: 1, textTransform: 'uppercase',
     paddingHorizontal: theme.spacing.lg, paddingTop: theme.spacing.md, paddingBottom: theme.spacing.sm,
   },
-  consoRow: {
-    flexDirection: 'row', alignItems: 'center',
-    paddingHorizontal: theme.spacing.lg, paddingVertical: theme.spacing.md,
-    borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: theme.colors.border,
-    gap: theme.spacing.md,
-  },
-  consoRowPressed: { backgroundColor: theme.colors.surface },
-  consoTools: { flexDirection: 'row', alignItems: 'center', gap: theme.spacing.md, marginLeft: theme.spacing.sm },
-  consoBullet: { width: 8, height: 8, borderRadius: 4 },
-  consoMiddle: { flex: 1, gap: 2 },
-  consoTime: { color: theme.colors.text, fontSize: theme.font.sizes.md, fontWeight: '300', fontVariant: ['tabular-nums'] },
-  consoTimeAgo: { color: theme.colors.text, fontSize: theme.font.sizes.sm, fontWeight: '600', fontVariant: ['tabular-nums'], marginRight: theme.spacing.sm, textAlign: 'right' },
-  consoDosage: { color: theme.colors.textMuted, fontSize: theme.font.sizes.sm, fontWeight: '300' },
-  consoNotes: { color: theme.colors.textFaint, fontSize: theme.font.sizes.sm, fontWeight: '300', fontStyle: 'italic' },
   fab: {
     position: 'absolute', bottom: theme.spacing.lg, right: theme.spacing.lg,
     width: 56, height: 56, borderRadius: 28,

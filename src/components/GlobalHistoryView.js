@@ -20,11 +20,18 @@ export default function GlobalHistoryView({
   const [aSupprimer, setASupprimer] = useState(null);
   const customKinetics = useStore((s) => s.customKinetics);
   // 1.72 : la voie est désormais affichée dans les listes — c'est elle qui détermine la courbe
+  // 1.73 : pas de repli sur la favorite — une prise d'avant les cinétiques affichait une voie
+  // qu'on ne lui avait jamais donnée. 1.79 : mémo par identifiant, la liste résolvait la
+  // cinétique une fois par ligne et à chaque rendu pour une poignée de résultats distincts.
+  const voies = useMemo(() => new Map(), [customKinetics]);
   const voieDe = (c) => {
-    // 1.73 : pas de repli sur la favorite ici non plus — une prise d'avant les cinétiques
-    // affichait une voie qu'on ne lui avait jamais donnée
-    const k = resolveKinetic(c.kineticId || null, customKinetics);
-    return k ? (ROUTE_LABELS[k.route] || k.name || null) : null;
+    const id = c.kineticId || null;
+    if (!id) return null;
+    if (voies.has(id)) return voies.get(id);
+    const k = resolveKinetic(id, customKinetics);
+    const v = k ? (ROUTE_LABELS[k.route] || k.name || null) : null;
+    voies.set(id, v);
+    return v;
   };
 
   const presentSubstances = useMemo(() => {
@@ -272,44 +279,6 @@ const styles = StyleSheet.create({
     textTransform: 'uppercase',
     marginTop: theme.spacing.lg,
     marginBottom: theme.spacing.sm,
-  },
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: theme.spacing.sm,
-    paddingVertical: theme.spacing.sm,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: theme.colors.border,
-  },
-  rowPressed: { backgroundColor: theme.colors.surface },
-  bullet: { width: 8, height: 8, borderRadius: 4 },
-  time: {
-    color: theme.colors.textMuted,
-    fontSize: theme.font.sizes.sm,
-    fontWeight: '300',
-    minWidth: 50,
-  },
-  subName: {
-    flex: 1,
-    color: theme.colors.text,
-    fontSize: theme.font.sizes.sm,
-    fontWeight: '300',
-    letterSpacing: 0.5,
-  },
-  dosage: {
-    color: theme.colors.textMuted,
-    fontSize: theme.font.sizes.sm,
-    fontWeight: '300',
-    fontVariant: ['tabular-nums'],
-  },
-  timeAgo: {
-    color: theme.colors.text,
-    fontSize: theme.font.sizes.sm,
-    fontWeight: '600',
-    fontVariant: ['tabular-nums'],
-    marginLeft: theme.spacing.sm,
-    textAlign: 'right',
-    minWidth: 60,
   },
   placeholder: {
     flex: 1,

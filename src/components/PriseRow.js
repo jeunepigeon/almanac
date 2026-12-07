@@ -2,6 +2,7 @@
 // et Cinétique (substance et global). Avant, trois implémentations divergeaient.
 // Charte retenue : point de couleur, heure, nom (au global), voie, dose, puis à droite
 // soit le compteur abrégé soit la date, et le crayon et la poubelle à la place du chevron.
+import { memo } from 'react';
 import { View, Text, Pressable, StyleSheet } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { theme } from '../theme';
@@ -15,7 +16,7 @@ export const dateCourte = (ts) => {
   return `${deuxChiffres(d.getDate())}/${deuxChiffres(d.getMonth() + 1)}`;
 };
 
-export default function PriseRow({
+function PriseRow({
   timestamp,
   color,
   nom = null,        // affiché au global seulement : dans une substance c'est redondant
@@ -74,6 +75,23 @@ export default function PriseRow({
     </Pressable>
   );
 }
+
+// 1.79 : memo — dans une liste de 1778 prises, une ligne qui change ne doit pas entraîner le
+// re-rendu de toutes les autres. La comparaison ignore volontairement les trois callbacks : les
+// parents les recréent à chaque rendu, donc les comparer ferait échouer le memo à tous les coups.
+// Elles ne font que relayer la prise au parent, leur identité ne porte aucune information.
+export default memo(PriseRow, (a, b) => (
+  a.timestamp === b.timestamp
+  && a.color === b.color
+  && a.nom === b.nom
+  && a.voie === b.voie
+  && a.dosage === b.dosage
+  && a.notes === b.notes
+  && a.droite === b.droite
+  && !a.onPress === !b.onPress
+  && !a.onEdit === !b.onEdit
+  && !a.onDelete === !b.onDelete
+));
 
 const styles = StyleSheet.create({
   row: {

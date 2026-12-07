@@ -100,7 +100,6 @@ export default function DonationsModal({ visible, onClose }) {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: theme.colors.background },
   card: {
     backgroundColor: theme.colors.background, borderRadius: 8, maxHeight: '85%',
     borderWidth: StyleSheet.hairlineWidth, borderColor: theme.colors.border, overflow: 'hidden',

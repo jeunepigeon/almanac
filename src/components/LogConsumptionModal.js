@@ -342,9 +342,10 @@ const styles = StyleSheet.create({
   kinList: {
     // 1.77 : calé à droite sous la valeur, pas sur toute la largeur de la carte
     position: 'absolute', right: 0, minWidth: 150, maxWidth: '75%', maxHeight: 190,
-    backgroundColor: theme.colors.surface, borderRadius: 6,
-    borderWidth: StyleSheet.hairlineWidth, borderColor: theme.colors.border,
-    elevation: 12, shadowColor: '#000', shadowOpacity: 0.4, shadowRadius: 10, shadowOffset: { width: 0, height: 4 },
+    // 1.78 : le panneau se détachait mal — fond plus clair que la carte et bordure nette
+    backgroundColor: '#242424', borderRadius: 6,
+    borderWidth: 1, borderColor: '#3A3A3A',
+    elevation: 16, shadowColor: '#000', shadowOpacity: 0.6, shadowRadius: 18, shadowOffset: { width: 0, height: 6 },
   },
   kinListIn: { paddingVertical: theme.spacing.sm, paddingRight: theme.spacing.sm },
   kinItem: { flexDirection: 'row', alignItems: 'center', gap: theme.spacing.sm, paddingVertical: 7, paddingLeft: theme.spacing.sm },

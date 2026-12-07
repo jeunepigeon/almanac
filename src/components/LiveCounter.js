@@ -23,13 +23,12 @@ export default function LiveCounter({ timestamp, style, court = false, ...textPr
     }
 
     function tick() {
-      setText(fmt(timestamp));
-      const next = getTickInterval(timestamp);
-      intervalRef.current = setTimeout(tick, next);
+      const t = fmt(timestamp);
+      setText((prev) => (prev === t ? prev : t));
+      intervalRef.current = setTimeout(tick, getTickInterval(timestamp, Date.now(), court));
     }
 
-    const next = getTickInterval(timestamp);
-    intervalRef.current = setTimeout(tick, next);
+    intervalRef.current = setTimeout(tick, getTickInterval(timestamp, Date.now(), court));
 
     return () => {
       if (intervalRef.current) {

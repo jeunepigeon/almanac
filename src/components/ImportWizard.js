@@ -336,12 +336,6 @@ function ProgressBar({ current, total }) {
 }
 
 const progressStyles = StyleSheet.create({
-  wrap: {
-    width: '80%', height: 6,
-    backgroundColor: theme.colors.border, borderRadius: 3,
-    overflow: 'hidden', marginVertical: theme.spacing.sm,
-  },
-  fill: { height: '100%', backgroundColor: theme.colors.text, borderRadius: 3 },
 });
 
 const styles = StyleSheet.create({

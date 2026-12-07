@@ -670,7 +670,6 @@ const styles = StyleSheet.create({
   },
   numbersRow: { flexDirection: 'row', paddingHorizontal: theme.spacing.md, marginBottom: theme.spacing.md, gap: theme.spacing.sm },
   metricCell: { flex: 1, backgroundColor: theme.colors.surface, paddingVertical: theme.spacing.md, paddingHorizontal: theme.spacing.sm, borderRadius: 4, borderWidth: StyleSheet.hairlineWidth, borderColor: theme.colors.border, alignItems: 'center', height: 96, justifyContent: 'center' },
-  metricValueAlign: { textAlign: 'center' },
   metricValue: { color: theme.colors.text, fontSize: theme.font.sizes.lg, fontWeight: '300', fontVariant: ['tabular-nums'], letterSpacing: 0.5, textAlign: 'center' },
   metricLabel: { color: theme.colors.textFaint, fontSize: theme.font.sizes.xs, fontWeight: '300', letterSpacing: 0.5, textTransform: 'lowercase', marginTop: 4, textAlign: 'center' },
   pieRow: { flexDirection: 'row', alignItems: 'center', gap: theme.spacing.md },
@@ -690,17 +689,6 @@ const styles = StyleSheet.create({
   pieCheckboxLabel: { flex: 1, color: theme.colors.text, fontSize: 11, fontWeight: '300' },
   pieCheckboxLabelOff: { color: theme.colors.textFaint },
   pieCheckboxValue: { color: theme.colors.textMuted, fontSize: 11, fontWeight: '300', fontVariant: ['tabular-nums'] },
-  chartExpandWrap: { position: 'relative' },
-  expandIcon: {
-    position: 'absolute', top: 0, right: 4,
-    padding: 4, opacity: 0.6,
-  },
-  exploreHint: {
-    color: theme.colors.textFaint, fontSize: 10, fontWeight: '300',
-    textAlign: 'center', marginTop: theme.spacing.xs,
-    letterSpacing: 0.5, fontStyle: 'italic',
-  },
-  modeSwitch: { flexDirection: 'row', gap: 0 },
   capsule: {
     flexDirection: 'row',
     backgroundColor: theme.colors.surface,
@@ -726,7 +714,6 @@ const styles = StyleSheet.create({
   capsuleWide: { width: 140 },
   capsuleIndicatorWide: { width: 68 },
   capsuleIndicatorWideRight: { left: 70 },
-  catSep: { opacity: 0.45 },
   capsuleIndicatorRight: {
     left: 65,
   },
@@ -746,27 +733,6 @@ const styles = StyleSheet.create({
     color: theme.colors.text,
     fontWeight: '500',
   },
-  modeBtn: {
-    paddingHorizontal: theme.spacing.sm, paddingVertical: 3,
-    borderWidth: 1, borderColor: theme.colors.border,
-  },
-  modeBtnActive: {
-    backgroundColor: theme.colors.surfaceAlt,
-    borderColor: theme.colors.text,
-  },
-  modeBtnText: {
-    color: theme.colors.textFaint, fontSize: 10,
-    fontWeight: '300', letterSpacing: 0.5,
-  },
-  modeBtnTextActive: {
-    color: theme.colors.text, fontWeight: '400',
-  },
-  dosesToggle: { flexDirection: 'row', alignItems: 'center', gap: 5 },
-  dosesBox: { width: 14, height: 14, borderRadius: 3, borderWidth: 1, borderColor: theme.colors.textMuted, justifyContent: 'center', alignItems: 'center' },
-  dosesLabel: { color: theme.colors.textMuted, fontSize: 11, fontWeight: '300' },
-  perPriseToggle: { flexDirection: 'row', alignItems: 'center', gap: 5 },
-  perPriseBox: { width: 14, height: 14, borderRadius: 3, borderWidth: 1, borderColor: theme.colors.textMuted, justifyContent: 'center', alignItems: 'center' },
-  perPriseLabel: { color: theme.colors.textMuted, fontSize: 11, fontWeight: '300' },
   infoOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.7)', justifyContent: 'center', paddingHorizontal: theme.spacing.lg },
   infoCard: { backgroundColor: theme.colors.surface, borderRadius: 6, padding: theme.spacing.lg, borderWidth: StyleSheet.hairlineWidth, borderColor: theme.colors.border },
   infoTitle: { color: theme.colors.text, fontSize: theme.font.sizes.md, fontWeight: '400', letterSpacing: 0.5, marginBottom: theme.spacing.md },

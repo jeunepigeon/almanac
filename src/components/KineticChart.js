@@ -17,11 +17,17 @@ const H_MS = 3600000;
 export default function KineticChart({
   prises = [],
   fenetreH = 24,
-  now = Date.now(),
+  nowBrut = Date.now(),
   height = 170,
   width = SCREEN_W - 32,
   color = theme.colors.text,
 }) {
+  // 1.79 : `now` valait Date.now() à chaque rendu, donc t0 et t1 changeaient à chaque fois et
+  // le useMemo ne servait à rien : jusqu'à 240 points par courbe recalculés à chaque rendu du
+  // parent. Arrondi à la minute, la valeur est stable et le cache tient. Le décalage maximal
+  // est de 60 s, invisible même sur la fenêtre de 3 h.
+  const now = Math.floor(nowBrut / 60_000) * 60_000;
+
   const padL = 2;
   const padR = 2;
   const padT = 10;

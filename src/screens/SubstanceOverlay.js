@@ -70,7 +70,13 @@ export default function SubstanceOverlay({ sub, headerH, tabsH0 = 96, onOpened, 
     const cible = sub.tab && TABS.indexOf(sub.tab) > 0 ? TABS.indexOf(sub.tab) : 0;
     setVisited(cible > 0 ? { calendar: true, [TABS[cible]]: true } : { calendar: true });
     // Recherche et Stats construites APRÈS l'arrivée (pas pendant le glissement)
-    const t = setTimeout(() => setVisited({ calendar: true, history: true, stats: true, kinetics: true }), 800);
+    // 1.79 : échelonné, une page par frame plutôt que les trois d'un coup
+    const ajoute = (n) => setVisited((v) => (v[n] ? v : { ...v, [n]: true }));
+    const t = [
+      setTimeout(() => ajoute('history'), 800),
+      setTimeout(() => ajoute('kinetics'), 1100),
+      setTimeout(() => ajoute('stats'), 1400),
+    ];
     let t2 = null;
     let t3 = null;
     if (!openedOnce.current) {
@@ -81,7 +87,7 @@ export default function SubstanceOverlay({ sub, headerH, tabsH0 = 96, onOpened, 
       pagerRef.current?.setPageWithoutAnimation(cible);
     }
     if (cible > 0) t3 = setTimeout(() => pagerRef.current?.setPageWithoutAnimation(cible), 60);
-    return () => { clearTimeout(t); clearTimeout(t2); clearTimeout(t3); };
+    return () => { t.forEach(clearTimeout); clearTimeout(t2); clearTimeout(t3); };
   }, [sub?.tick]); // eslint-disable-line
 
   const opened = () => { setHw(false); onOpened?.(); };

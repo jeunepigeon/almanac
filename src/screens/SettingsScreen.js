@@ -137,6 +137,8 @@ export default function SettingsScreen() {
   };
   const [notifOpen, setNotifOpen] = useState(false);
   const appLockEnabled = useStore((s) => s.appLockEnabled);
+  const perfOverlay = useStore((s) => s.perfOverlay);
+  const setPerfOverlay = useStore((s) => s.setPerfOverlay);
   const notifRules = useStore((s) => s.notifRules);
   const [myKinOpen, setMyKinOpen] = useState(false);       // 1.65 : gestionnaire des cinétiques perso
   const lastNotifTap = useStore((s) => s.lastNotifTap);
@@ -476,6 +478,24 @@ export default function SettingsScreen() {
 
       {/* ===== DEBUG ===== */}
       <Text style={styles.sectionTitle}>Debug</Text>
+      {/* 1.80 : compteur de performance, posé en haut à gauche au-dessus de toute l'app */}
+      <View style={styles.row}>
+        <View style={styles.rowLeft}>
+          <View>
+            <Text style={styles.rowLabel}>Compteur de performance</Text>
+            <Text style={styles.rowDangerHint}>
+              Images par seconde du fil JavaScript et courbe des 30 dernières secondes. Un creux
+              signale un ralentissement venant du code de l&apos;app.
+            </Text>
+          </View>
+        </View>
+        <Switch
+          value={perfOverlay}
+          onValueChange={(v) => setPerfOverlay(v)}
+          trackColor={{ false: theme.colors.border, true: theme.colors.textMuted }}
+          thumbColor={perfOverlay ? theme.colors.text : theme.colors.textMuted}
+        />
+      </View>
       <TouchableOpacity style={styles.row} onPress={openDebugModals}>
         <Text style={styles.rowLabel}>Afficher toutes les modals textuelles</Text>
         <MaterialCommunityIcons name="chevron-right" size={20} color={theme.colors.textMuted} />
