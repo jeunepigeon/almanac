@@ -43,6 +43,7 @@ export default function LogConsumptionModal({
   const [notes, setNotes] = useState('');
   const [kineticId, setKineticId] = useState(null);
   const [kinOpen, setKinOpen] = useState(false);
+  const [kinY, setKinY] = useState(0);
   const [showDatePicker, setShowDatePicker] = useState(false);
   const [showTimePicker, setShowTimePicker] = useState(false);
   const history = useStore((s) => (substance ? s.consumptionsBySubstance[substance.id] : null)) || EMPTY;
@@ -201,7 +202,7 @@ export default function LogConsumptionModal({
               {/* CINÉTIQUE : favorite pré-remplie, grisée si la substance n'en a aucune.
                   1.73 : la liste s'ouvre en panneau flottant sous la ligne — en place elle
                   changeait la hauteur de la carte à chaque ouverture et à chaque choix. */}
-              <View style={styles.kinAnchor}>
+              <View onLayout={(e) => setKinY(e.nativeEvent.layout.y + e.nativeEvent.layout.height)}>
               <TouchableOpacity
                 style={[styles.row, kinIds.length === 0 && styles.rowDashed]}
                 onPress={() => { if (kinIds.length) { Keyboard.dismiss(); setKinOpen((v) => !v); } }}
@@ -218,9 +219,39 @@ export default function LogConsumptionModal({
                   </View>
                 )}
               </TouchableOpacity>
+              </View>
+
+              {/* NOTE : toujours visible */}
+              <View style={[styles.row, styles.rowNote]}>
+                <Text style={[styles.label, styles.noteLabel]}>Note</Text>
+                <TextInput
+                  value={notes}
+                  onChangeText={setNotes}
+                  placeholder="contexte, ressenti, unité…"
+                  placeholderTextColor={theme.colors.textFaint}
+                  style={[styles.input, styles.noteInput]}
+                  multiline
+                />
+              </View>
+
+              <TouchableOpacity
+                onPress={handleSubmit}
+                disabled={!changed}
+                style={[styles.ok, !changed && styles.okOff]}
+                activeOpacity={0.85}
+              >
+                <Text style={[styles.okText, !changed && styles.okTextOff]}>VALIDER</Text>
+              </TouchableOpacity>
+              <TouchableOpacity onPress={onClose} style={styles.close} hitSlop={{ top: 6, bottom: 10, left: 30, right: 30 }}>
+                <Text style={styles.closeText}>Fermer</Text>
+              </TouchableOpacity>
+
+              {/* 1.74 : le panneau est le DERNIER enfant — sur Android la priorité du toucher suit
+                  l'ordre de l'arbre, pas le zIndex : posé avant, il laissait passer les taps sur
+                  le champ Note en dessous, qui ouvrait le clavier. */}
               {kinOpen && (
                 <ScrollView
-                  style={styles.kinList}
+                  style={[styles.kinList, { top: kinY }]}
                   contentContainerStyle={styles.kinListIn}
                   keyboardShouldPersistTaps="handled"
                   bounces={false}
@@ -257,32 +288,7 @@ export default function LogConsumptionModal({
                   </TouchableOpacity>
                 </ScrollView>
               )}
-              </View>
 
-              {/* NOTE : toujours visible */}
-              <View style={[styles.row, styles.rowNote]}>
-                <Text style={[styles.label, styles.noteLabel]}>Note</Text>
-                <TextInput
-                  value={notes}
-                  onChangeText={setNotes}
-                  placeholder="contexte, ressenti, unité…"
-                  placeholderTextColor={theme.colors.textFaint}
-                  style={[styles.input, styles.noteInput]}
-                  multiline
-                />
-              </View>
-
-              <TouchableOpacity
-                onPress={handleSubmit}
-                disabled={!changed}
-                style={[styles.ok, !changed && styles.okOff]}
-                activeOpacity={0.85}
-              >
-                <Text style={[styles.okText, !changed && styles.okTextOff]}>VALIDER</Text>
-              </TouchableOpacity>
-              <TouchableOpacity onPress={onClose} style={styles.close} hitSlop={{ top: 6, bottom: 10, left: 30, right: 30 }}>
-                <Text style={styles.closeText}>Fermer</Text>
-              </TouchableOpacity>
             </ScrollView>
           </Pressable>
         </KeyboardAvoidingView>
@@ -333,9 +339,8 @@ const styles = StyleSheet.create({
   chip: { borderWidth: 1, borderColor: theme.colors.border, borderRadius: 14, paddingHorizontal: 12, paddingVertical: 4 },
   chipText: { color: theme.colors.textMuted, fontSize: theme.font.sizes.sm, fontWeight: '300', fontVariant: ['tabular-nums'] },
   soon: { color: theme.colors.textFaint, fontSize: theme.font.sizes.sm, fontWeight: '300', fontStyle: 'italic' },
-  kinAnchor: { position: 'relative', zIndex: 30, elevation: 30 },
   kinList: {
-    position: 'absolute', top: '100%', left: 0, right: 0, maxHeight: 190,
+    position: 'absolute', left: 0, right: 0, maxHeight: 190,
     backgroundColor: theme.colors.surface, borderRadius: 6,
     borderWidth: StyleSheet.hairlineWidth, borderColor: theme.colors.border,
     elevation: 12, shadowColor: '#000', shadowOpacity: 0.4, shadowRadius: 10, shadowOffset: { width: 0, height: 4 },

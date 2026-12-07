@@ -115,36 +115,41 @@ export default function GlobalHistoryView({
 
   return (
     <View style={styles.container}>
-      <View style={styles.pillsRow}>
+      {/* 1.74 : les pastilles de filtre défilent avec la liste au lieu de rester collées en
+          haut — sur une longue liste elles mangeaient la place pour rien */}
+      <FlatList keyboardShouldPersistTaps="handled"
+        data={grouped}
+        keyExtractor={(item) => String(item.dayTs)}
+        contentContainerStyle={styles.listContent}
+        ListHeaderComponent={(
+          <View>
+            <View style={styles.pillsRow}>
         <Pill
           label="Toutes"
           active={selectedSet === null}
           color={theme.colors.text}
           onPress={selectAll}
         />
-        {presentSubstances.map((sub) => (
-          <Pill
-            key={sub.id}
-            label={sub.name}
-            color={sub.color}
-            active={selectedSet !== null && selectedSet.has(sub.id)}
-            onPress={() => toggleSubstance(sub.id)}
-          />
-        ))}
-      </View>
-      {/* 1.63 : nombre de résultats (jours où toutes les substances cochées sont présentes ensemble) */}
-      <Text style={styles.count}>{countLine(grouped.length, filtered ? filtered.length : 0)}</Text>
-
-      {grouped.length === 0 ? (
-        <View style={styles.placeholder}>
-          <Text style={styles.placeholderText}>Aucune conso correspondante</Text>
-        </View>
-      ) : (
-        <FlatList keyboardShouldPersistTaps="handled"
-          data={grouped}
-          keyExtractor={(item) => String(item.dayTs)}
-          contentContainerStyle={styles.listContent}
-          renderItem={({ item }) => (
+            {presentSubstances.map((sub) => (
+              <Pill
+                key={sub.id}
+                label={sub.name}
+                color={sub.color}
+                active={selectedSet !== null && selectedSet.has(sub.id)}
+                onPress={() => toggleSubstance(sub.id)}
+              />
+            ))}
+            </View>
+            {/* 1.63 : nombre de résultats (jours où toutes les substances cochées sont présentes ensemble) */}
+            <Text style={styles.count}>{countLine(grouped.length, filtered ? filtered.length : 0)}</Text>
+          </View>
+        )}
+        ListEmptyComponent={(
+          <View style={styles.placeholder}>
+            <Text style={styles.placeholderText}>Aucune conso correspondante</Text>
+          </View>
+        )}
+        renderItem={({ item }) => (
             <View>
               <Text style={styles.dayHeader}>{formatDateLong(item.dayTs)}</Text>
               {item.items.map((c) => {
@@ -169,7 +174,6 @@ export default function GlobalHistoryView({
             </View>
           )}
         />
-      )}
 
       <ConfirmModal
         visible={!!aSupprimer}
