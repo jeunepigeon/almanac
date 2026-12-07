@@ -214,7 +214,7 @@ export default function LogConsumptionModal({
                 ) : (
                   <View style={styles.whenWrap}>
                     <View style={styles.zoneLine}>
-                      <Text style={styles.zone}>{kinLabel(kineticId) || 'aucune'}</Text>
+                      <Text style={styles.zone}>{kinLabel(kineticId) || '(aucune)'}</Text>
                     </View>
                   </View>
                 )}
@@ -283,7 +283,7 @@ export default function LogConsumptionModal({
                     activeOpacity={0.7}
                   >
                     <View style={{ width: 14 }} />
-                    <Text style={[styles.kinTxt, kineticId == null && { color: theme.colors.text }]}>aucune</Text>
+                    <Text style={[styles.kinTxt, kineticId == null && { color: theme.colors.text }]}>(aucune)</Text>
                     {kineticId == null && <MaterialCommunityIcons name="check" size={14} color={color} />}
                   </TouchableOpacity>
                 </ScrollView>
