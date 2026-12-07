@@ -17,6 +17,7 @@ import PriseRow from './PriseRow';
 import ConfirmModal from './ConfirmModal';
 import haptics from '../utils/haptics';
 import { formatDateTime } from '../utils/dates';
+import { marquer } from '../utils/perfLog';
 
 const H_MS = 3600000;
 
@@ -28,6 +29,7 @@ export default function KineticsPage({ mode = 'substance', substance = null, onO
   const consumptionsBySub = useStore((s) => s.consumptionsBySubstance);
 
   const [fenetreH, setFenetreH] = useState(24);
+  useEffect(() => { marquer(`cinétique : fenêtre ${fenetreH} h`); }, [fenetreH]);
   const [listeOpen, setListeOpen] = useState(false);
   const [sourcesOpen, setSourcesOpen] = useState(false);
   const [directBase, setDirectBase] = useState(false);

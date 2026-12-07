@@ -14,6 +14,7 @@ import { useStore } from './src/store';
 import AppLock from './src/components/AppLock';
 import UpdateNotice from './src/components/UpdateNotice';
 import PerfOverlay from './src/components/PerfOverlay';
+import { marquer } from './src/utils/perfLog';
 import { configureNotifications, startNotificationSync, readNotificationTarget } from './src/utils/notifications';
 
 const navRef = createNavigationContainerRef();
@@ -113,7 +114,16 @@ export default function App() {
 
   return (
     // Racine gesture-handler : nécessaire pour les gestes natifs (réorganisation par drag).
-    <GestureHandlerRootView style={{ flex: 1, backgroundColor: theme.colors.background }}>
+    <GestureHandlerRootView
+      style={{ flex: 1, backgroundColor: theme.colors.background }}
+      // 1.82 : repère d'appui pour l'enregistrement de debug. onStartShouldSetResponderCapture
+      // observe sans jamais capturer : il renvoie toujours false, donc aucun geste n'est volé.
+      onStartShouldSetResponderCapture={(e) => {
+        const { pageX, pageY } = e.nativeEvent;
+        marquer(`appui (${Math.round(pageX)}, ${Math.round(pageY)})`);
+        return false;
+      }}
+    >
     <NavigationContainer ref={navRef} onReady={() => setNavReady(true)}>
       <StatusBar style="light" />
       <Stack.Navigator

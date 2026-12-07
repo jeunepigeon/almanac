@@ -1,21 +1,21 @@
 // 1.80 : compteur de performance, activable dans Paramètres › Debug.
+// 1.81 : dépouillé — le nombre et la courbe, rien d'autre. Et posé dans sa propre fenêtre
+// (Modal transparent) pour passer devant les écrans ordinaires au lieu de rester dessous.
 //
-// Ce qu'il mesure, et ce qu'il ne mesure pas : requestAnimationFrame est cadencé par le fil
-// JavaScript, celui où tournent nos composants, nos mémos et nos calculs de courbes. C'est donc
-// un indicateur fidèle de NOS ralentissements. En revanche, un à-coup venant du fil natif
-// (mise en page Android, décodage d'image) n'y apparaîtra pas : le compteur restera à 60 alors
-// que l'écran saccade. Autrement dit, un creux ici est toujours un vrai problème de notre code ;
-// l'absence de creux ne prouve pas que tout va bien.
+// Ce qu'il mesure : requestAnimationFrame est cadencé par le fil JavaScript, celui où tournent
+// nos composants, nos mémos et le calcul des courbes. Un creux ici est donc toujours un vrai
+// ralentissement de notre code. L'inverse n'est pas vrai : un à-coup venant du fil natif
+// (mise en page Android, décodage d'image) n'y apparaît pas.
 import { useEffect, useRef, useState } from 'react';
-import { View, Text, StyleSheet } from 'react-native';
-import Svg, { Polyline, Line } from 'react-native-svg';
+import { View, Text, StyleSheet, Modal } from 'react-native';
+import Svg, { Polyline } from 'react-native-svg';
 import { useStore } from '../store';
 
-const PAS_MS = 500;              // une mesure toutes les demi-secondes
-const FENETRE_S = 30;            // 30 s d'historique
-const N = (FENETRE_S * 1000) / PAS_MS;  // 60 points
-const L = 104;                   // largeur du tracé
-const H = 26;                    // hauteur du tracé
+const PAS_MS = 500;
+const FENETRE_S = 30;
+const N = (FENETRE_S * 1000) / PAS_MS;
+const L = 92;
+const H = 22;
 const PLAFOND = 60;
 
 export default function PerfOverlay() {
@@ -61,48 +61,36 @@ export default function PerfOverlay() {
 
   if (!actif) return null;
 
-  // le tracé est calé à droite : le présent est au bord droit, le passé défile vers la gauche
+  // calé à droite : le présent au bord droit, le passé qui défile vers la gauche
   const points = serie.map((v, i) => {
     const x = L - (serie.length - 1 - i) * (L / (N - 1));
     const y = H - (Math.max(0, Math.min(PLAFOND, v)) / PLAFOND) * H;
     return `${x.toFixed(1)},${y.toFixed(1)}`;
   }).join(' ');
 
-  const creux = serie.length ? Math.min(...serie) : 0;
+  // le vert reste la couleur de repos ; elle vire au jaune puis au rouge pour qu'une chute
+  // se voie du coin de l'œil sans avoir à lire le nombre
   const couleur = fps >= 50 ? '#01C853' : fps >= 30 ? '#FEC107' : '#E0524C';
 
   return (
-    <View pointerEvents="none" style={styles.wrap}>
-      <View style={styles.boite}>
-        <View style={styles.ligne}>
-          <Text style={[styles.gros, { color: couleur }]}>{fps}</Text>
-          <Text style={styles.unite}>fps</Text>
-          <Text style={styles.min}>min {creux}</Text>
+    <Modal visible transparent statusBarTranslucent animationType="none" onRequestClose={() => {}}>
+      <View pointerEvents="none" style={styles.plein}>
+        <View style={styles.coin}>
+          <Text style={[styles.nombre, { color: couleur }]}>{fps}</Text>
+          <Svg width={L} height={H}>
+            {serie.length > 1 && (
+              <Polyline points={points} fill="none" stroke={couleur} strokeWidth="1.2" />
+            )}
+          </Svg>
         </View>
-        <Svg width={L} height={H}>
-          {/* repères 30 et 60 */}
-          <Line x1="0" y1={H / 2} x2={L} y2={H / 2} stroke="#3A3A3A" strokeWidth="0.5" />
-          <Line x1="0" y1="0.5" x2={L} y2="0.5" stroke="#2A2A2A" strokeWidth="0.5" />
-          {serie.length > 1 && (
-            <Polyline points={points} fill="none" stroke={couleur} strokeWidth="1.2" />
-          )}
-        </Svg>
-        <Text style={styles.legende}>30 s · fil JS</Text>
       </View>
-    </View>
+    </Modal>
   );
 }
 
 const styles = StyleSheet.create({
-  wrap: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, zIndex: 9999, elevation: 9999 },
-  boite: {
-    position: 'absolute', top: 42, left: 8,
-    backgroundColor: 'rgba(0,0,0,0.82)', borderRadius: 6, paddingHorizontal: 8, paddingVertical: 6,
-    borderWidth: StyleSheet.hairlineWidth, borderColor: '#3A3A3A',
-  },
-  ligne: { flexDirection: 'row', alignItems: 'baseline', gap: 4, marginBottom: 3 },
-  gros: { fontSize: 17, fontWeight: '600', fontVariant: ['tabular-nums'] },
-  unite: { color: '#7A7A7A', fontSize: 10 },
-  min: { color: '#7A7A7A', fontSize: 10, marginLeft: 6, fontVariant: ['tabular-nums'] },
-  legende: { color: '#5A5A5A', fontSize: 8, marginTop: 2, letterSpacing: 0.3 },
+  plein: { flex: 1, backgroundColor: 'transparent' },
+  coin: { position: 'absolute', top: 40, left: 10, flexDirection: 'row', alignItems: 'center', gap: 6 },
+  nombre: { fontSize: 16, fontWeight: '700', fontVariant: ['tabular-nums'],
+    textShadowColor: '#000', textShadowRadius: 3, textShadowOffset: { width: 0, height: 0 } },
 });

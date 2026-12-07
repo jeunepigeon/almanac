@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import {
-  View, Text, StyleSheet, ScrollView, TouchableOpacity, Pressable, Switch, Linking, Animated, Easing, useWindowDimensions,
+  View, Text, StyleSheet, ScrollView, TouchableOpacity, Pressable, Switch, Linking, Animated, Easing, useWindowDimensions, Clipboard,
 } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -15,6 +15,7 @@ import ActionSheet from '../components/ActionSheet';
 import ExportIcon from '../components/ExportIcon';
 import ImportIcon from '../components/ImportIcon';
 import InfoModal from '../components/InfoModal';
+import * as perfLog from '../utils/perfLog';
 import ResultModal from '../components/ResultModal';
 import SubstanceSelectModal from '../components/SubstanceSelectModal';
 import ExportWizard from '../components/ExportWizard';
@@ -138,6 +139,14 @@ export default function SettingsScreen() {
   const [notifOpen, setNotifOpen] = useState(false);
   const appLockEnabled = useStore((s) => s.appLockEnabled);
   const perfOverlay = useStore((s) => s.perfOverlay);
+  const [recording, setRecording] = useState(perfLog.enregistrementEnCours());
+  useEffect(() => perfLog.abonner(setRecording), []);
+  const copierLogs = async () => {
+    const txt = await perfLog.texteEnregistre();
+    if (!txt) { setInfoModal({ title: 'Aucun log', message: 'Lance un enregistrement avec le bouton lecture, refais les gestes qui rament, puis arrête-le.' }); return; }
+    Clipboard.setString(txt);
+    setInfoModal({ title: 'Copié', message: `${txt.split('\n').length} lignes dans le presse-papier.` });
+  };
   const setPerfOverlay = useStore((s) => s.setPerfOverlay);
   const notifRules = useStore((s) => s.notifRules);
   const [myKinOpen, setMyKinOpen] = useState(false);       // 1.65 : gestionnaire des cinétiques perso
@@ -489,13 +498,31 @@ export default function SettingsScreen() {
             </Text>
           </View>
         </View>
-        <Switch
-          value={perfOverlay}
-          onValueChange={(v) => setPerfOverlay(v)}
-          trackColor={{ false: theme.colors.border, true: theme.colors.textMuted }}
-          thumbColor={perfOverlay ? theme.colors.text : theme.colors.textMuted}
-        />
+        <View style={styles.perfOutils}>
+          {/* 1.81 : enregistrement — rien ne tourne tant qu'on n'a pas appuyé */}
+          <TouchableOpacity
+            onPress={() => (recording ? perfLog.arreter() : perfLog.demarrer())}
+            hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+            style={styles.perfBtn}
+          >
+            <MaterialCommunityIcons
+              name={recording ? 'stop' : 'play'}
+              size={20}
+              color={recording ? theme.colors.danger : theme.colors.text}
+            />
+          </TouchableOpacity>
+          <Switch
+            value={perfOverlay}
+            onValueChange={(v) => setPerfOverlay(v)}
+            trackColor={{ false: theme.colors.border, true: theme.colors.textMuted }}
+            thumbColor={perfOverlay ? theme.colors.text : theme.colors.textMuted}
+          />
+        </View>
       </View>
+      <TouchableOpacity style={styles.row} onPress={copierLogs}>
+        <Text style={styles.rowLabel}>Copier les logs</Text>
+        <Text style={styles.rowValue}>{recording ? 'enregistrement en cours' : 'presse-papier'}</Text>
+      </TouchableOpacity>
       <TouchableOpacity style={styles.row} onPress={openDebugModals}>
         <Text style={styles.rowLabel}>Afficher toutes les modals textuelles</Text>
         <MaterialCommunityIcons name="chevron-right" size={20} color={theme.colors.textMuted} />
@@ -897,6 +924,8 @@ export default function SettingsScreen() {
 }
 
 const styles = StyleSheet.create({
+  perfOutils: { flexDirection: 'row', alignItems: 'center', gap: 14 },
+  perfBtn: { padding: 2 },
   topBar: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: theme.spacing.md, gap: theme.spacing.md, backgroundColor: theme.colors.background },
   topBtn: { padding: 4, height: 56, justifyContent: 'center' },
   topTitle: { flex: 1, color: theme.colors.text, fontSize: 20, fontWeight: '300', letterSpacing: 1 },

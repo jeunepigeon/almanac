@@ -21,6 +21,7 @@ import KineticEditor, { dureeTxt } from './KineticEditor';
 import ActionSheet from './ActionSheet';
 import ConfirmModal from './ConfirmModal';
 import haptics from '../utils/haptics';
+import { marquer } from '../utils/perfLog';
 
 const JAUNE = '#FEC107';   // l'étoile de la favorite est jaune, pas à la couleur de la substance
 const norm = (s) => (s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
@@ -39,6 +40,7 @@ function ordonner(ids, fav) {
 }
 
 export default function KineticsManager({ visible, substance, ouvrirBase = false, onClose }) {
+  useEffect(() => { marquer(`gestion des cinétiques : ${visible ? 'ouverture' : 'fermeture'}`); }, [visible]);
   const subId = substance?.id;
   const color = substance?.color || theme.colors.text;
   const customKinetics = useStore((s) => s.customKinetics);
