@@ -81,7 +81,9 @@ export function useSubstancePages({ sub, activeTab, goTab, visited = {}, onBack,
   const customKinetics = useStore((st) => st.customKinetics);
   const subKinetics = useStore((st) => st.subKinetics);
   const voieDe = (c) => {
-    const k = resolveKinetic(c.kineticId || subKinetics[c.substanceId]?.fav || null, customKinetics);
+    // 1.73 : pas de repli sur la favorite ici non plus — une prise d'avant les cinétiques
+    // affichait une voie qu'on ne lui avait jamais donnée
+    const k = resolveKinetic(c.kineticId || null, customKinetics);
     return k ? (ROUTE_LABELS[k.route] || k.name || null) : null;
   };
   const [dayDetail, setDayDetail] = useState(null);

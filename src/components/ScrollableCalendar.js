@@ -5,6 +5,7 @@ import {
   StyleSheet,
   TouchableOpacity,
   FlatList,
+  InteractionManager,
   Modal,
   Pressable,
   Animated,
@@ -348,7 +349,11 @@ export default function ScrollableCalendar({
     if (pendingFlashRef.current) {
       const { dayKey, teinte } = pendingFlashRef.current;
       pendingFlashRef.current = null;
-      triggerFlash(dayKey, teinte);
+      // 1.73 : on attend que le mois d'arrivée soit réellement monté et peint, sinon le flash
+      // se joue pendant le travail de rendu et on n'en voit presque rien
+      InteractionManager.runAfterInteractions(() => {
+        requestAnimationFrame(() => triggerFlash(dayKey, teinte));
+      });
     }
   }, [triggerFlash]);
 

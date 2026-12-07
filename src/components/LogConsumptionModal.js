@@ -199,8 +199,8 @@ export default function LogConsumptionModal({
               )}
 
               {/* CINÉTIQUE : favorite pré-remplie, grisée si la substance n'en a aucune.
-                  1.73 : la liste s'ouvre en panneau flottant au-dessus de la ligne — en place
-                  elle changeait la hauteur de la carte à chaque ouverture et à chaque choix. */}
+                  1.73 : la liste s'ouvre en panneau flottant sous la ligne — en place elle
+                  changeait la hauteur de la carte à chaque ouverture et à chaque choix. */}
               <View style={styles.kinAnchor}>
               <TouchableOpacity
                 style={[styles.row, kinIds.length === 0 && styles.rowDashed]}
@@ -335,7 +335,7 @@ const styles = StyleSheet.create({
   soon: { color: theme.colors.textFaint, fontSize: theme.font.sizes.sm, fontWeight: '300', fontStyle: 'italic' },
   kinAnchor: { position: 'relative', zIndex: 30, elevation: 30 },
   kinList: {
-    position: 'absolute', bottom: '100%', left: 0, right: 0, maxHeight: 190,
+    position: 'absolute', top: '100%', left: 0, right: 0, maxHeight: 190,
     backgroundColor: theme.colors.surface, borderRadius: 6,
     borderWidth: StyleSheet.hairlineWidth, borderColor: theme.colors.border,
     elevation: 12, shadowColor: '#000', shadowOpacity: 0.4, shadowRadius: 10, shadowOffset: { width: 0, height: 4 },

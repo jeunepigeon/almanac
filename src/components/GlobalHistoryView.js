@@ -19,10 +19,11 @@ export default function GlobalHistoryView({
   const [selectedSet, setSelectedSet] = useState(null);
   const [aSupprimer, setASupprimer] = useState(null);
   const customKinetics = useStore((s) => s.customKinetics);
-  const subKinetics = useStore((s) => s.subKinetics);
   // 1.72 : la voie est désormais affichée dans les listes — c'est elle qui détermine la courbe
   const voieDe = (c) => {
-    const k = resolveKinetic(c.kineticId || subKinetics[c.substanceId ?? c.substance_id]?.fav || null, customKinetics);
+    // 1.73 : pas de repli sur la favorite ici non plus — une prise d'avant les cinétiques
+    // affichait une voie qu'on ne lui avait jamais donnée
+    const k = resolveKinetic(c.kineticId || null, customKinetics);
     return k ? (ROUTE_LABELS[k.route] || k.name || null) : null;
   };
 
