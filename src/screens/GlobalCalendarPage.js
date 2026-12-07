@@ -140,15 +140,15 @@ export function useGlobalPages({ activeTab, goTab, visited = {}, pos }) {
   ), [markersByDay, byDay]);
 
   // 1.72 : la ligne renvoie au calendrier global sur ce jour, qui flashe
-  const allerAuJour = (ts) => {
+  const allerAuJour = (ts, teinte = null) => {
     goTab('calendar');
-    setTimeout(() => calApi.current?.jumpToDay(formatDayKey(ts), ts), 260);
+    setTimeout(() => calApi.current?.jumpToDay(formatDayKey(ts), ts, teinte), 260);
   };
   const history = useMemo(() => (visited.history ? (
     <GlobalHistoryView
       consumptions={allConsumptions}
       substancesById={substancesById}
-      onTapConsumption={(c) => allerAuJour(c.timestamp)}
+      onTapConsumption={(c) => allerAuJour(c.timestamp, substancesById?.[c.substanceId ?? c.substance_id]?.color)}
       onEditConsumption={(c) => {
         const sub = substancesById?.[c.substanceId ?? c.substance_id];
         if (sub) setEditingConso({ consumption: c, substance: sub });

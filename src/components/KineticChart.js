@@ -48,7 +48,9 @@ export default function KineticChart({
     });
     // les plus basses tracées en dernier, donc par-dessus : elles ne disparaissent pas
     gs.sort((a, b) => b.pic - a.pic);
-    return { groupes: gs, max: Math.max(1, ...gs.map((g) => g.pic)), prisesVisibles: utiles };
+    // 1.73 : le plateau ne touche plus le haut du cadre — à 100 % il donnait l'impression
+    // d'avoir saturé quelque chose, alors qu'une dose normale vaut 1 par construction
+    return { groupes: gs, max: Math.max(1, ...gs.map((g) => g.pic)) * 1.5, prisesVisibles: utiles };
   }, [prises, t0, t1, color]);
 
   const w = width - padL - padR;
@@ -68,7 +70,6 @@ export default function KineticChart({
   const base = Math.ceil(t0 / (pasH * H_MS)) * pasH * H_MS;
   for (let ts = base; ts <= t1; ts += pasH * H_MS) gridTs.push(ts);
 
-  const yUn = Y(1);
 
   return (
     <Svg width={width} height={height}>
@@ -81,17 +82,6 @@ export default function KineticChart({
           </SvgText>
         </G>
       ))}
-
-      {/* repère « dose habituelle » */}
-      {max > 1.02 && (
-        <>
-          <Line
-            x1={padL} y1={yUn} x2={padL + w} y2={yUn}
-            stroke={theme.colors.border} strokeWidth={1} strokeDasharray="3 3"
-          />
-          <SvgText x={padL + 2} y={yUn - 3} fontSize="9" fill={theme.colors.textFaint}>1</SvgText>
-        </>
-      )}
 
       {/* aires d'abord, toutes les courbes par-dessus : une aire ne recouvre jamais un trait */}
       {groupes.map((g) => (

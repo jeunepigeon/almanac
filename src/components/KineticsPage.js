@@ -47,10 +47,12 @@ export default function KineticsPage({ mode = 'substance', substance = null, onO
     const debut = now - (fenetreH * H_MS * 3) / 4;
     const out = [];
     for (const c of brut) {
-      const kid = c.kineticId || subKinetics[c.substanceId]?.fav || null;
+      // 1.73 : plus de repli sur la favorite — « aucune » au log était ignoré, et les prises
+      // d'avant les cinétiques se voyaient attribuer une courbe qu'on n'avait jamais choisie
+      const kid = c.kineticId || null;
       const k = resolveKinetic(kid, customKinetics);
-      if (!k) continue;
-      if (c.timestamp + dureeTotale(k) * 60000 < debut) continue;
+      // sans cinétique, pas de courbe — mais la prise reste dans la liste, sinon elle disparaîtrait
+      if (c.timestamp + (k ? dureeTotale(k) * 60000 : 0) < debut) continue;
       if (c.timestamp > now + (fenetreH * H_MS) / 4) continue;
       out.push({
         c,
@@ -139,7 +141,7 @@ export default function KineticsPage({ mode = 'substance', substance = null, onO
               timestamp={p.timestamp}
               color={p.color}
               nom={p.nom}
-              voie={ROUTE_LABELS[p.k.route] || p.k.name || null}
+              voie={p.k ? (ROUTE_LABELS[p.k.route] || p.k.name || null) : null}
               dosage={p.c?.dosage}
               notes={p.c?.notes}
               droite="date"

@@ -134,7 +134,7 @@ export default function LogConsumptionModal({
     <Modal visible={visible} transparent animationType="none" onRequestClose={onClose}>
       <Pressable style={styles.backdrop} onPress={onClose}>
         <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.center}>
-          <Pressable style={styles.card} onPress={() => {}}>
+          <Pressable style={styles.card} onPress={() => setKinOpen(false)}>
             <ScrollView keyboardShouldPersistTaps="handled" bounces={false}>
               <View style={styles.titleRow}>
                 {substance ? (
@@ -198,7 +198,10 @@ export default function LogConsumptionModal({
                 </View>
               )}
 
-              {/* CINÉTIQUE : favorite pré-remplie, grisée si la substance n'en a aucune */}
+              {/* CINÉTIQUE : favorite pré-remplie, grisée si la substance n'en a aucune.
+                  1.73 : la liste s'ouvre en panneau flottant au-dessus de la ligne — en place
+                  elle changeait la hauteur de la carte à chaque ouverture et à chaque choix. */}
+              <View style={styles.kinAnchor}>
               <TouchableOpacity
                 style={[styles.row, kinIds.length === 0 && styles.rowDashed]}
                 onPress={() => { if (kinIds.length) { Keyboard.dismiss(); setKinOpen((v) => !v); } }}
@@ -216,7 +219,12 @@ export default function LogConsumptionModal({
                 )}
               </TouchableOpacity>
               {kinOpen && (
-                <View style={styles.kinList}>
+                <ScrollView
+                  style={styles.kinList}
+                  contentContainerStyle={styles.kinListIn}
+                  keyboardShouldPersistTaps="handled"
+                  bounces={false}
+                >
                   {kinIds.map((kid) => {
                     const on = kineticId === kid;
                     return (
@@ -247,8 +255,9 @@ export default function LogConsumptionModal({
                     <Text style={[styles.kinTxt, kineticId == null && { color: theme.colors.text }]}>aucune</Text>
                     {kineticId == null && <MaterialCommunityIcons name="check" size={14} color={color} />}
                   </TouchableOpacity>
-                </View>
+                </ScrollView>
               )}
+              </View>
 
               {/* NOTE : toujours visible */}
               <View style={[styles.row, styles.rowNote]}>
@@ -324,7 +333,14 @@ const styles = StyleSheet.create({
   chip: { borderWidth: 1, borderColor: theme.colors.border, borderRadius: 14, paddingHorizontal: 12, paddingVertical: 4 },
   chipText: { color: theme.colors.textMuted, fontSize: theme.font.sizes.sm, fontWeight: '300', fontVariant: ['tabular-nums'] },
   soon: { color: theme.colors.textFaint, fontSize: theme.font.sizes.sm, fontWeight: '300', fontStyle: 'italic' },
-  kinList: { paddingBottom: theme.spacing.sm, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: theme.colors.border },
+  kinAnchor: { position: 'relative', zIndex: 30, elevation: 30 },
+  kinList: {
+    position: 'absolute', bottom: '100%', left: 0, right: 0, maxHeight: 190,
+    backgroundColor: theme.colors.surface, borderRadius: 6,
+    borderWidth: StyleSheet.hairlineWidth, borderColor: theme.colors.border,
+    elevation: 12, shadowColor: '#000', shadowOpacity: 0.4, shadowRadius: 10, shadowOffset: { width: 0, height: 4 },
+  },
+  kinListIn: { paddingVertical: theme.spacing.sm, paddingRight: theme.spacing.sm },
   kinItem: { flexDirection: 'row', alignItems: 'center', gap: theme.spacing.sm, paddingVertical: 7, paddingLeft: theme.spacing.sm },
   kinTxt: { flex: 1, color: theme.colors.textMuted, fontSize: theme.font.sizes.sm, fontWeight: '300' },
   ok: { backgroundColor: theme.colors.text, borderRadius: 4, paddingVertical: 13, alignItems: 'center', marginTop: theme.spacing.lg },

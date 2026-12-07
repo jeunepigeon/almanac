@@ -234,9 +234,11 @@ export default function ScrollableCalendar({
   // Flash : state éphémère pour flasher un jour au saut.
   const [flashKey, setFlashKey] = useState(null);
   const [flashNonce, setFlashNonce] = useState(0);
+  const [flashTeinte, setFlashTeinte] = useState(null);  // 1.73 : couleur de la prise d'origine
   const flashTimer = useRef(null);
-  const triggerFlash = useCallback((dayKey) => {
+  const triggerFlash = useCallback((dayKey, teinte = null) => {
     if (flashTimer.current) clearTimeout(flashTimer.current);
+    setFlashTeinte(teinte);
     setFlashKey(dayKey);
     setFlashNonce((n) => n + 1);  // force re-render de l'animation
     flashTimer.current = setTimeout(() => setFlashKey(null), FLASH_IN_MS + FLASH_OUT_MS + 300);
@@ -344,9 +346,9 @@ export default function ScrollableCalendar({
     if (fallbackTimerRef.current) { clearTimeout(fallbackTimerRef.current); fallbackTimerRef.current = null; }
     programmedScrollRef.current = false;
     if (pendingFlashRef.current) {
-      const { dayKey } = pendingFlashRef.current;
+      const { dayKey, teinte } = pendingFlashRef.current;
       pendingFlashRef.current = null;
-      triggerFlash(dayKey);
+      triggerFlash(dayKey, teinte);
     }
   }, [triggerFlash]);
 
@@ -425,7 +427,7 @@ export default function ScrollableCalendar({
   };
 
   // Jump : déjà sur le bon mois → flash immédiat ; sinon scroll puis flash dès l'arrêt du scroll.
-  const jumpToDay = (dayKey, dayTs) => {
+  const jumpToDay = (dayKey, dayTs, teinte = null) => {
     const d = new Date(dayTs);
     const idx = months.findIndex((m) => m.year === d.getFullYear() && m.month === d.getMonth());
     priseCursorRef.current = dayKey;
@@ -436,11 +438,13 @@ export default function ScrollableCalendar({
     if (fallbackTimerRef.current) { clearTimeout(fallbackTimerRef.current); fallbackTimerRef.current = null; }
     if (idx < 0 || idx === visibleIdxRef.current) {
       programmedScrollRef.current = false;
-      triggerFlash(dayKey);
+      triggerFlash(dayKey, teinte);
       return;
     }
-    pendingFlashRef.current = { dayKey };
-    scrollToIdx(idx, true);
+    pendingFlashRef.current = { dayKey, teinte };
+    // 1.73 : un scroll animé sur plusieurs mois oblige la FlatList à monter tous les mois
+    // traversés — pic de lag, et le flash partait pendant que l'écran ramait encore
+    scrollToIdx(idx, Math.abs(idx - visibleIdxRef.current) <= 2);
   };
 
   // 1.72 : la Recherche appelle jumpToDay pour amener le calendrier sur la prise et la flasher
@@ -520,9 +524,9 @@ export default function ScrollableCalendar({
       todayTime={todayTime}
       flashKey={flashKey && flashKey.startsWith(`${item.year}-${pad2(item.month + 1)}-`) ? flashKey : null}
       flashNonce={flashKey && flashKey.startsWith(`${item.year}-${pad2(item.month + 1)}-`) ? flashNonce : null}
-      flashColor={substanceColor || '#FFFFFF'}
+      flashColor={flashTeinte || substanceColor || '#FFFFFF'}
     />
-  ), [markersByDay, onDayPress, showSoberFill, todayTime, flashKey, flashNonce, substanceColor]);
+  ), [markersByDay, onDayPress, showSoberFill, todayTime, flashKey, flashNonce, substanceColor, flashTeinte]);
 
   const onViewableItemsChanged = useCallback(({ viewableItems }) => {
     // Ignore pendant un scroll programmé (évite la désynchro entre scroll + dropdown)
