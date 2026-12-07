@@ -237,7 +237,6 @@ const styles = StyleSheet.create({
   pillsRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    paddingHorizontal: theme.spacing.lg,
     paddingTop: theme.spacing.sm,
     paddingBottom: 2,
     alignItems: 'center',
@@ -262,7 +261,7 @@ const styles = StyleSheet.create({
   },
   count: {
     color: theme.colors.textMuted, fontSize: theme.font.sizes.xs, fontWeight: '300', letterSpacing: 0.5,
-    paddingHorizontal: theme.spacing.lg, marginTop: -2, fontVariant: ['tabular-nums'],
+    marginTop: -2, fontVariant: ['tabular-nums'],
   },
   listContent: { paddingHorizontal: theme.spacing.lg, paddingBottom: 60 },
   dayHeader: {

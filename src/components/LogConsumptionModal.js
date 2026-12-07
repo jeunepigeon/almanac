@@ -340,7 +340,8 @@ const styles = StyleSheet.create({
   chipText: { color: theme.colors.textMuted, fontSize: theme.font.sizes.sm, fontWeight: '300', fontVariant: ['tabular-nums'] },
   soon: { color: theme.colors.textFaint, fontSize: theme.font.sizes.sm, fontWeight: '300', fontStyle: 'italic' },
   kinList: {
-    position: 'absolute', left: 0, right: 0, maxHeight: 190,
+    // 1.77 : calé à droite sous la valeur, pas sur toute la largeur de la carte
+    position: 'absolute', right: 0, minWidth: 150, maxWidth: '75%', maxHeight: 190,
     backgroundColor: theme.colors.surface, borderRadius: 6,
     borderWidth: StyleSheet.hairlineWidth, borderColor: theme.colors.border,
     elevation: 12, shadowColor: '#000', shadowOpacity: 0.4, shadowRadius: 10, shadowOffset: { width: 0, height: 4 },
