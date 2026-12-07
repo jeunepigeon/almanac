@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { View, Text, StyleSheet, FlatList, TouchableOpacity } from 'react-native';
+import { View, Text, StyleSheet, FlatList, TouchableOpacity, Pressable } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { theme } from '../theme';
@@ -10,6 +10,7 @@ import LiveCounter from './LiveCounter';
 import BottomSheet from './BottomSheet';
 import ConfirmModal from './ConfirmModal';
 import haptics from '../utils/haptics';
+import { useStore } from '../store';
 
 export default function DayDetailModal({
   visible,
@@ -43,8 +44,13 @@ export default function DayDetailModal({
             const sub = singleSubstance ?? substancesById[item.substanceId];
             if (!sub) return null;
             return (
-              // 1.42 : la ligne ne réagit plus au tap ; crayon (modifier) et poubelle (supprimer) à droite
-              <View style={styles.row}>
+              // 1.72 : la ligne mène à la substance (sauf dans la carte d'une substance, où
+              // on y est déjà) ; crayon et poubelle restent à droite
+              <Pressable
+                onPress={singleSubstance ? undefined : () => { haptics.light(); onClose?.(); useStore.getState().openSubstance(sub.id); }}
+                disabled={!!singleSubstance}
+                style={({ pressed }) => [styles.row, pressed && !singleSubstance && styles.rowPressed]}
+              >
                 <View style={[styles.iconWrap, { borderColor: sub.color }]}>
                   <SubstanceIcon iconId={sub.icon} size={16} color={sub.color} />
                 </View>
@@ -76,7 +82,7 @@ export default function DayDetailModal({
                     </TouchableOpacity>
                   )}
                 </View>
-              </View>
+              </Pressable>
             );
           }}
         />

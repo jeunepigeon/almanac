@@ -220,6 +220,7 @@ export default function ScrollableCalendar({
   substanceColor = null,
   compactNav = false, // 1.45 : boutons de navigation −15 % (calendrier d'une substance)
   onPlaced = null,    // 1.58 : appelé une fois calé sur le mois courant (la page peut alors arriver)
+  apiRef = null,      // 1.72 : { jumpToDay } pour sauter depuis la Recherche
 }) {
   const nk = compactNav ? 0.85 : 1;
   const ns = (v) => Math.round(v * nk);
@@ -441,6 +442,13 @@ export default function ScrollableCalendar({
     pendingFlashRef.current = { dayKey };
     scrollToIdx(idx, true);
   };
+
+  // 1.72 : la Recherche appelle jumpToDay pour amener le calendrier sur la prise et la flasher
+  useEffect(() => {
+    if (!apiRef) return undefined;
+    apiRef.current = { jumpToDay };
+    return () => { if (apiRef.current && apiRef.current.jumpToDay === jumpToDay) apiRef.current = null; };
+  });
 
   const goPrev = () => {
     clearCursor();

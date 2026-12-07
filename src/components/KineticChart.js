@@ -30,12 +30,26 @@ export default function KineticChart({
   const t1 = now + (fenetreH * H_MS) / 4;
   const t0 = t1 - fenetreH * H_MS;
 
-  const { pts, max, prisesVisibles } = useMemo(() => {
+  // 1.72 : une courbe par groupe (une par substance au global). Additionner les niveaux de
+  // deux molécules en un seul nombre n'avait aucun sens, et la saturation du redose se
+  // calculait entre substances différentes.
+  const { groupes, max, prisesVisibles } = useMemo(() => {
     const utiles = prises.filter((p) => p.k && p.timestamp <= t1
       && p.timestamp + dureeTotale(p.k) * 60000 >= t0);
-    const points = serie(utiles, t0, t1, 240);
-    return { pts: points, max: maxSerie(points), prisesVisibles: utiles };
-  }, [prises, t0, t1]);
+    const paquets = new Map();
+    for (const p of utiles) {
+      const gid = p.gid ?? '*';
+      if (!paquets.has(gid)) paquets.set(gid, { gid, col: p.color || color, prises: [] });
+      paquets.get(gid).prises.push(p);
+    }
+    const gs = [...paquets.values()].map((g) => {
+      const pts = serie(g.prises, t0, t1, 240);
+      return { ...g, pts, pic: maxSerie(pts) };
+    });
+    // les plus basses tracées en dernier, donc par-dessus : elles ne disparaissent pas
+    gs.sort((a, b) => b.pic - a.pic);
+    return { groupes: gs, max: Math.max(1, ...gs.map((g) => g.pic)), prisesVisibles: utiles };
+  }, [prises, t0, t1, color]);
 
   const w = width - padL - padR;
   const h = height - padT - padB;
@@ -45,11 +59,8 @@ export default function KineticChart({
   // Rien à tracer : cadre vide, c'est la page qui explique pourquoi
   if (!prisesVisibles.length) return <View style={{ width, height }} />;
 
-  // Trait : plein jusqu'à maintenant, pointillé ensuite
-  const avant = pts.filter((p) => p.ts <= now);
-  const apres = pts.filter((p) => p.ts >= now);
   const toPath = (list) => list.map((p, i) => `${i ? 'L' : 'M'}${X(p.ts).toFixed(1)} ${Y(p.v).toFixed(1)}`).join(' ');
-  const aire = `${toPath(pts)} L${X(pts[pts.length - 1].ts).toFixed(1)} ${(padT + h).toFixed(1)} L${X(pts[0].ts).toFixed(1)} ${(padT + h).toFixed(1)} Z`;
+  const aireDe = (pts) => `${toPath(pts)} L${X(pts[pts.length - 1].ts).toFixed(1)} ${(padT + h).toFixed(1)} L${X(pts[0].ts).toFixed(1)} ${(padT + h).toFixed(1)} Z`;
 
   // Grille : toutes les 6 h sur 24 h, adaptée aux autres fenêtres
   const pasH = fenetreH <= 6 ? 1 : fenetreH <= 12 ? 3 : fenetreH <= 24 ? 6 : fenetreH <= 48 ? 12 : 24;
@@ -82,12 +93,22 @@ export default function KineticChart({
         </>
       )}
 
-      {/* aire + courbe */}
-      <Path d={aire} fill={color} opacity={0.22} />
-      {avant.length > 1 && <Path d={toPath(avant)} stroke={color} strokeWidth={1.6} fill="none" />}
-      {apres.length > 1 && (
-        <Path d={toPath(apres)} stroke={color} strokeWidth={1.6} fill="none" strokeDasharray="3 3" opacity={0.8} />
-      )}
+      {/* aires d'abord, toutes les courbes par-dessus : une aire ne recouvre jamais un trait */}
+      {groupes.map((g) => (
+        <Path key={`a-${g.gid}`} d={aireDe(g.pts)} fill={g.col} opacity={groupes.length > 1 ? 0.1 : 0.22} />
+      ))}
+      {groupes.map((g) => {
+        const avant = g.pts.filter((q) => q.ts <= now);
+        const apres = g.pts.filter((q) => q.ts >= now);
+        return (
+          <G key={`c-${g.gid}`}>
+            {avant.length > 1 && <Path d={toPath(avant)} stroke={g.col} strokeWidth={1.6} fill="none" />}
+            {apres.length > 1 && (
+              <Path d={toPath(apres)} stroke={g.col} strokeWidth={1.6} fill="none" strokeDasharray="3 3" opacity={0.8} />
+            )}
+          </G>
+        );
+      })}
 
       {/* maintenant */}
       <Line
@@ -98,9 +119,10 @@ export default function KineticChart({
       {/* un point plein par prise */}
       {prisesVisibles.map((p, i) => {
         if (p.timestamp < t0) return null;
-        const pt = pts.reduce((best, q) => (
+        const g = groupes.find((x) => x.gid === (p.gid ?? '*')) || groupes[0];
+        const pt = g.pts.reduce((best, q) => (
           Math.abs(q.ts - p.timestamp) < Math.abs(best.ts - p.timestamp) ? q : best
-        ), pts[0]);
+        ), g.pts[0]);
         return (
           <Circle
             key={`${p.timestamp}-${i}`}

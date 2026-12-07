@@ -96,6 +96,30 @@ export function formatDurationSince(timestamp, now = Date.now()) {
 }
 
 // Tick toutes les secondes < 1 jour, sinon par minute
+// 1.72 : version courte pour les listes de prises, où la ligne porte aussi le nom,
+// la voie, le crayon et la poubelle — « 1 jour 20 heures » n'y tient plus.
+export function formatDurationShort(timestamp, now = Date.now()) {
+  if (!timestamp) return '—';
+  const diff = Math.max(0, now - timestamp);
+  if (diff < MS_PER_MIN) return `${Math.floor(diff / MS_PER_SEC)} s`;
+  if (diff < MS_PER_HOUR) return `${Math.floor(diff / MS_PER_MIN)} min`;
+  if (diff < MS_PER_DAY) {
+    const h = Math.floor(diff / MS_PER_HOUR);
+    const m = Math.floor((diff % MS_PER_HOUR) / MS_PER_MIN);
+    return `${h} h ${String(m).padStart(2, '0')}`;
+  }
+  if (diff < MS_PER_MONTH) {
+    const d = Math.floor(diff / MS_PER_DAY);
+    return `${d} j ${Math.floor((diff % MS_PER_DAY) / MS_PER_HOUR)} h`;
+  }
+  if (diff < MS_PER_YEAR) {
+    const mo = Math.floor(diff / MS_PER_MONTH);
+    return `${mo} mois ${Math.floor((diff % MS_PER_MONTH) / MS_PER_DAY)} j`;
+  }
+  const y = Math.floor(diff / MS_PER_YEAR);
+  return `${y} an${y > 1 ? 's' : ''} ${Math.floor((diff % MS_PER_YEAR) / MS_PER_MONTH)} mois`;
+}
+
 export function getTickInterval(timestamp, now = Date.now()) {
   if (!timestamp) return 60_000;
   const diff = now - timestamp;

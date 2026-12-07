@@ -1,4 +1,4 @@
-import { useEffect, useState, useMemo } from 'react';
+import { useEffect, useState, useMemo, useRef } from 'react';
 import {
   View, Text, StyleSheet, TouchableOpacity,
 } from 'react-native';
@@ -26,8 +26,8 @@ import { formatDayKey } from '../utils/dates';
 //  - calendar / history / stats : contenu de chaque page ;
 //  - modals (une seule fois) et reorgBar (réorganisation des compteurs, par-dessus les onglets).
 // activeTab : onglet affiché ; goTab(t) : aller à un onglet ; visited : pages déjà construites.
-const TAB_IDS = ['calendar', 'kinetics', 'history', 'stats'];
-const TAB_LABELS = ['Calendrier', 'Cinétiques', 'Recherche', 'Stats'];
+const TAB_IDS = ['calendar', 'history', 'kinetics', 'stats'];
+const TAB_LABELS = ['Calendrier', 'Recherche', 'Cinétiques', 'Stats'];
 
 export function useGlobalPages({ activeTab, goTab, visited = {}, pos }) {
   const navigation = useNavigation();
@@ -40,6 +40,7 @@ export function useGlobalPages({ activeTab, goTab, visited = {}, pos }) {
   const createConsumption = useStore((s) => s.createConsumption);
   const updateConsumption = useStore((s) => s.updateConsumption);
   const deleteConsumption = useStore((s) => s.deleteConsumption);
+  const calApi = useRef(null);   // 1.72 : { jumpToDay } exposé par le calendrier
   const lastTimestampsAll = useStore((s) => s.lastTimestamps);
   const lastGlobalTs = useMemo(() => {
     const vals = Object.values(lastTimestampsAll || {}).filter(Boolean);
@@ -112,6 +113,7 @@ export function useGlobalPages({ activeTab, goTab, visited = {}, pos }) {
   const calendar = useMemo(() => (
     <View style={{ flex: 1 }}>
       <ScrollableCalendar
+        apiRef={calApi}
         markersByDay={markersByDay}
         showSoberFill={true}
         showJumpButtons={true}
@@ -137,15 +139,21 @@ export function useGlobalPages({ activeTab, goTab, visited = {}, pos }) {
     </View>
   ), [markersByDay, byDay]);
 
+  // 1.72 : la ligne renvoie au calendrier global sur ce jour, qui flashe
+  const allerAuJour = (ts) => {
+    goTab('calendar');
+    setTimeout(() => calApi.current?.jumpToDay(formatDayKey(ts), ts), 260);
+  };
   const history = useMemo(() => (visited.history ? (
     <GlobalHistoryView
       consumptions={allConsumptions}
       substancesById={substancesById}
-      // 1.51 : ouvre la carte du jour de Global (on reste dans Global)
-      onTapConsumption={(c) => {
-        const d = new Date(c.timestamp); d.setHours(0, 0, 0, 0);
-        setDayDetail({ dayKey: c.dayKey || formatDayKey(c.timestamp), dayTimestamp: d.getTime() });
+      onTapConsumption={(c) => allerAuJour(c.timestamp)}
+      onEditConsumption={(c) => {
+        const sub = substancesById?.[c.substanceId ?? c.substance_id];
+        if (sub) setEditingConso({ consumption: c, substance: sub });
       }}
+      onDeleteConsumption={(c) => deleteConsumption(c.id, c.substanceId ?? c.substance_id)}
     />
   ) : null), [visited.history, allConsumptions, substancesById]);
 
@@ -162,8 +170,16 @@ export function useGlobalPages({ activeTab, goTab, visited = {}, pos }) {
 
   // 1.64 : 4e page — toutes les substances sur le même axe
   const kinetics = useMemo(() => (visited.kinetics ? (
-    <KineticsPage mode="global" />
-  ) : null), [visited.kinetics]);
+    <KineticsPage
+      mode="global"
+      onOuvrirSubstance={(id) => useStore.getState().openSubstance(id, { tab: 'kinetics' })}
+      onModifier={(c) => {
+        const sub = substancesById?.[c.substanceId ?? c.substance_id];
+        if (sub) setEditingConso({ consumption: c, substance: sub });
+      }}
+      onSupprimer={(c) => deleteConsumption(c.id, c.substanceId ?? c.substance_id)}
+    />
+  ) : null), [visited.kinetics, substancesById]);
 
   const modals = (
     <>

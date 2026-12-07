@@ -13,21 +13,14 @@ import KineticsManager from './KineticsManager';
 import SourcesModal from './SourcesModal';
 import { resolveKinetic, FENETRES, dureeTotale } from '../utils/kinetics';
 import { ROUTE_LABELS } from '../data/kinetics';
+import PriseRow from './PriseRow';
+import ConfirmModal from './ConfirmModal';
+import haptics from '../utils/haptics';
+import { formatDateTime } from '../utils/dates';
 
 const H_MS = 3600000;
-const deuxChiffres = (n) => String(n).padStart(2, '0');
-const heureTxt = (ts) => {
-  const d = new Date(ts);
-  return `${deuxChiffres(d.getHours())}:${deuxChiffres(d.getMinutes())}`;
-};
-const jourTxt = (ts) => {
-  const d = new Date(ts);
-  const auj = new Date();
-  if (d.toDateString() === auj.toDateString()) return null;
-  return `${deuxChiffres(d.getDate())}/${deuxChiffres(d.getMonth() + 1)}`;
-};
 
-export default function KineticsPage({ mode = 'substance', substance = null }) {
+export default function KineticsPage({ mode = 'substance', substance = null, onOuvrirSubstance, onModifier, onSupprimer }) {
   const customKinetics = useStore((s) => s.customKinetics);
   const subKinetics = useStore((s) => s.subKinetics);
   const substances = useStore((s) => s.substances);
@@ -38,6 +31,7 @@ export default function KineticsPage({ mode = 'substance', substance = null }) {
   const [listeOpen, setListeOpen] = useState(false);
   const [sourcesOpen, setSourcesOpen] = useState(false);
   const [directBase, setDirectBase] = useState(false);
+  const [aSupprimer, setASupprimer] = useState(null);
 
   const parId = useMemo(() => {
     const m = {};
@@ -59,6 +53,10 @@ export default function KineticsPage({ mode = 'substance', substance = null }) {
       if (c.timestamp + dureeTotale(k) * 60000 < debut) continue;
       if (c.timestamp > now + (fenetreH * H_MS) / 4) continue;
       out.push({
+        c,
+        substanceId: c.substanceId,
+        // 1.72 : le groupe décide de la courbe — une par substance au global
+        gid: mode === 'substance' ? '*' : c.substanceId,
         timestamp: c.timestamp,
         k,
         color: mode === 'substance' ? substance?.color : parId[c.substanceId]?.color,
@@ -136,15 +134,19 @@ export default function KineticsPage({ mode = 'substance', substance = null }) {
 
           {prises.length > 0 && <Text style={styles.sect}>Prises sur la période</Text>}
           {prises.map((p, i) => (
-            <View key={`${p.timestamp}-${i}`} style={styles.prise}>
-              <Text style={styles.priseH}>{heureTxt(p.timestamp)}</Text>
-              <Text style={styles.priseS} numberOfLines={1}>
-                {mode === 'substance'
-                  ? (ROUTE_LABELS[p.k.route] || p.k.name || '')
-                  : `${p.nom} · ${ROUTE_LABELS[p.k.route] || p.k.name || ''}`}
-              </Text>
-              {!!jourTxt(p.timestamp) && <Text style={styles.priseJ}>{jourTxt(p.timestamp)}</Text>}
-            </View>
+            <PriseRow
+              key={`${p.timestamp}-${i}`}
+              timestamp={p.timestamp}
+              color={p.color}
+              nom={p.nom}
+              voie={ROUTE_LABELS[p.k.route] || p.k.name || null}
+              dosage={p.c?.dosage}
+              notes={p.c?.notes}
+              droite="date"
+              onPress={mode === 'substance' ? undefined : () => onOuvrirSubstance?.(p.substanceId)}
+              onEdit={() => onModifier?.(p.c)}
+              onDelete={() => setASupprimer(p)}
+            />
           ))}
 
           {mode === 'substance' && (
@@ -166,6 +168,22 @@ export default function KineticsPage({ mode = 'substance', substance = null }) {
         onClose={() => { setListeOpen(false); setDirectBase(false); }}
       />
       <SourcesModal visible={sourcesOpen} onClose={() => setSourcesOpen(false)} />
+      <ConfirmModal
+        visible={!!aSupprimer}
+        title="Supprimer cette prise ?"
+        message={aSupprimer
+          ? `${aSupprimer.nom || substance?.name || ''} · ${formatDateTime(aSupprimer.timestamp)}\nLa prise sera supprimée définitivement.`
+          : ''}
+        cancelLabel="Annuler"
+        confirmLabel="Supprimer"
+        destructive
+        onCancel={() => setASupprimer(null)}
+        onConfirm={async () => {
+          const p = aSupprimer;
+          setASupprimer(null);
+          if (p) { haptics.success(); await onSupprimer?.(p.c); }
+        }}
+      />
     </ScrollView>
   );
 }
@@ -184,10 +202,6 @@ const styles = StyleSheet.create({
   sect: { color: theme.colors.textMuted, fontSize: theme.font.sizes.xs, fontWeight: '400', letterSpacing: 0.5, textTransform: 'uppercase', borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: theme.colors.border, paddingTop: theme.spacing.md, marginTop: theme.spacing.md },
   aide: { color: theme.colors.textFaint, fontSize: theme.font.sizes.sm, fontWeight: '300', lineHeight: 18, textAlign: 'center' },
   videGraphe: { ...StyleSheet.absoluteFillObject, alignItems: 'center', justifyContent: 'center', paddingHorizontal: theme.spacing.lg },
-  prise: { flexDirection: 'row', alignItems: 'center', gap: theme.spacing.sm, paddingVertical: 5 },
-  priseH: { color: theme.colors.text, fontSize: theme.font.sizes.sm, fontWeight: '300', minWidth: 42 },
-  priseS: { flex: 1, color: theme.colors.textMuted, fontSize: theme.font.sizes.sm, fontWeight: '300' },
-  priseJ: { color: theme.colors.textFaint, fontSize: theme.font.sizes.xs, fontWeight: '300' },
   ligne: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: theme.spacing.md, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: theme.colors.border, marginTop: theme.spacing.md },
   ligneTxt: { color: theme.colors.text, fontSize: theme.font.sizes.md, fontWeight: '300', flex: 1 },
   ligneDroite: { flexDirection: 'row', alignItems: 'center', gap: theme.spacing.xs },

@@ -9,8 +9,7 @@ import { theme } from '../theme';
 import { useStore, EMPTY_LIST } from '../store';
 import { getIconById } from '../icons';
 import SubstanceIcon from '../components/SubstanceIcon';
-import { formatDateLong, formatTime, formatDateTime } from '../utils/dates';
-import LiveCounter from '../components/LiveCounter';
+import { formatDateLong, formatDateTime } from '../utils/dates';
 import ReorgBar from '../components/ReorgBar';
 import TopCounter from '../components/TopCounter';
 import AnimatedTabs from '../components/AnimatedTabs';
@@ -26,6 +25,9 @@ import NotifWizard from '../components/NotifWizard';
 import { useFlashBackground } from '../utils/flash';
 import { waitForAppReady, appStateInfo } from '../utils/appReady';
 import KineticsPage from '../components/KineticsPage';
+import PriseRow from '../components/PriseRow';
+import { resolveKinetic } from '../utils/kinetics';
+import { ROUTE_LABELS } from '../data/kinetics';
 
 // 1.50 — Une substance = les mêmes 3 pages que Global (Calendrier · Recherche · Stats), placées par
 // MainScreen à droite de la liste, à la place de Global : même code de navigation, mêmes gestes
@@ -39,8 +41,8 @@ function dayKeyOf(ts) {
   return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
 }
 
-const TAB_IDS = ['calendar', 'kinetics', 'history', 'stats'];
-const TAB_LABELS = ['Calendrier', 'Cinétique', 'Recherche', 'Stats'];
+const TAB_IDS = ['calendar', 'history', 'kinetics', 'stats'];
+const TAB_LABELS = ['Calendrier', 'Recherche', 'Cinétique', 'Stats'];
 
 export function useSubstancePages({ sub, activeTab, goTab, visited = {}, onBack, pos, onCalendarPlaced = null }) {
   const navigation = useNavigation();
@@ -75,6 +77,13 @@ export function useSubstancePages({ sub, activeTab, goTab, visited = {}, onBack,
   const [logOpen, setLogOpen] = useState(false);
   const [editing, setEditing] = useState(null);
   const [pendingDelete, setPendingDelete] = useState(null);
+  const calApi = useRef(null);   // 1.72 : { jumpToDay } exposé par le calendrier
+  const customKinetics = useStore((st) => st.customKinetics);
+  const subKinetics = useStore((st) => st.subKinetics);
+  const voieDe = (c) => {
+    const k = resolveKinetic(c.kineticId || subKinetics[c.substanceId]?.fav || null, customKinetics);
+    return k ? (ROUTE_LABELS[k.route] || k.name || null) : null;
+  };
   const [dayDetail, setDayDetail] = useState(null);
   const [prefilledDate, setPrefilledDate] = useState(null);
   const [notifOpen, setNotifOpen] = useState(false);
@@ -141,11 +150,24 @@ export function useSubstancePages({ sub, activeTab, goTab, visited = {}, onBack,
       substanceColor={subColor}
       onDayPress={(dayKey, dayTimestamp) => setDayDetail({ dayKey, dayTimestamp })}
       onPlaced={onCalendarPlaced}
+      apiRef={calApi}
     />
   ) : null), [!!substance, markersByDay, subColor]); // eslint-disable-line
+  // 1.72 : la ligne renvoie au calendrier sur ce jour, qui flashe — plus de carte du jour
+  const allerAuJour = (ts) => {
+    goTab('calendar');
+    setTimeout(() => calApi.current?.jumpToDay(dayKeyOf(ts), ts), 260);
+  };
   const history = useMemo(() => (substance && visited.history ? (
-    <HistoryList consumptions={consumptions} color={subColor} onOpenDay={(c) => setDayDetail({ dayTimestamp: c.timestamp, dayKey: dayKeyOf(c.timestamp) })} />
-  ) : null), [!!substance, visited.history, consumptions, subColor]); // eslint-disable-line
+    <HistoryList
+      consumptions={consumptions}
+      color={subColor}
+      voieDe={voieDe}
+      onOpenDay={(c) => allerAuJour(c.timestamp)}
+      onEdit={(c) => setEditing(c)}
+      onDelete={(c) => setPendingDelete(c)}
+    />
+  ) : null), [!!substance, visited.history, consumptions, subColor, subKinetics, customKinetics]); // eslint-disable-line
   const stats = useMemo(() => (substance && visited.stats ? (
     <StatsView
       key={substanceId}
@@ -158,7 +180,13 @@ export function useSubstancePages({ sub, activeTab, goTab, visited = {}, onBack,
   ) : null), [!!substance, visited.stats, consumptions, subColor, substanceId, navigation]); // eslint-disable-line
   // 1.64 : 4e page — la courbe de cinétique de cette substance
   const kinetics = useMemo(() => (substance && visited.kinetics ? (
-    <KineticsPage key={substanceId} mode="substance" substance={substance} />
+    <KineticsPage
+      key={substanceId}
+      mode="substance"
+      substance={substance}
+      onModifier={(c) => setEditing(c)}
+      onSupprimer={async (c) => { await deleteConsumption(c.id, substance.id); }}
+    />
   ) : null), [!!substance, visited.kinetics, substanceId, subColor]); // eslint-disable-line
 
   if (!substance) return { topBar: null, header: null, calendar: null, history: null, stats: null, kinetics: null, fab: null, modals: null, reorgBar: null };
@@ -278,7 +306,7 @@ export function useSubstancePages({ sub, activeTab, goTab, visited = {}, onBack,
   return { topBar, header, calendar, history, stats, kinetics, fab, modals, reorgBar };
 }
 
-function HistoryList({ consumptions, color, onOpenDay }) {
+function HistoryList({ consumptions, color, onOpenDay, onEdit, onDelete, voieDe }) {
   const grouped = useMemo(() => {
     if (!consumptions) return null;
     const map = new Map();
@@ -317,7 +345,15 @@ function HistoryList({ consumptions, color, onOpenDay }) {
         <View>
           <Text style={styles.dayHeader}>{formatDateLong(item.dayTs)}</Text>
           {item.items.map((c) => (
-            <ConsumptionRow key={c.id} consumption={c} color={color} onPress={() => onOpenDay(c)} />
+            <ConsumptionRow
+              key={c.id}
+              consumption={c}
+              color={color}
+              voie={voieDe?.(c)}
+              onPress={() => onOpenDay(c)}
+              onEdit={() => onEdit?.(c)}
+              onDelete={() => onDelete?.(c)}
+            />
           ))}
         </View>
       )}
@@ -325,23 +361,20 @@ function HistoryList({ consumptions, color, onOpenDay }) {
   );
 }
 
-// 1.44 : la ligne (ou son chevron) ouvre la carte du jour de cette prise
-function ConsumptionRow({ consumption, color, onPress }) {
+// 1.72 : la ligne mène au calendrier sur ce jour (flash) ; crayon et poubelle à la place du chevron
+function ConsumptionRow({ consumption, color, voie, onPress, onEdit, onDelete }) {
   return (
-    <Pressable onPress={onPress} style={({ pressed }) => [styles.consoRow, pressed && styles.consoRowPressed]}>
-      <View style={[styles.consoBullet, { backgroundColor: color }]} />
-      <View style={styles.consoMiddle}>
-        <Text style={styles.consoTime}>{formatTime(consumption.timestamp)}</Text>
-        {consumption.dosage != null ? (
-          <Text style={styles.consoDosage}>
-            {Number(consumption.dosage).toLocaleString('fr-FR', { maximumFractionDigits: 3 })}
-          </Text>
-        ) : null}
-        {consumption.notes ? <Text style={styles.consoNotes} numberOfLines={2}>{consumption.notes}</Text> : null}
-      </View>
-      <LiveCounter timestamp={consumption.timestamp} style={styles.consoTimeAgo} />
-      <MaterialCommunityIcons name="chevron-right" size={18} color={theme.colors.textMuted} />
-    </Pressable>
+    <PriseRow
+      timestamp={consumption.timestamp}
+      color={color}
+      voie={voie}
+      dosage={consumption.dosage}
+      notes={consumption.notes}
+      droite="compteur"
+      onPress={onPress}
+      onEdit={onEdit}
+      onDelete={onDelete}
+    />
   );
 }
 

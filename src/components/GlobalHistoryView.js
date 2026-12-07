@@ -1,14 +1,30 @@
 import { useState, useMemo } from 'react';
 import {
   View, Text, StyleSheet, FlatList,
-  TouchableOpacity, Pressable,
+  TouchableOpacity,
 } from 'react-native';
 import { theme } from '../theme';
-import { formatDateLong, formatTime } from '../utils/dates';
-import LiveCounter from './LiveCounter';
+import { formatDateLong } from '../utils/dates';
+import PriseRow from './PriseRow';
+import ConfirmModal from './ConfirmModal';
+import haptics from '../utils/haptics';
+import { formatDateTime } from '../utils/dates';
+import { useStore } from '../store';
+import { resolveKinetic } from '../utils/kinetics';
+import { ROUTE_LABELS } from '../data/kinetics';
 
-export default function GlobalHistoryView({ consumptions, substancesById, onTapConsumption }) {
+export default function GlobalHistoryView({
+  consumptions, substancesById, onTapConsumption, onEditConsumption, onDeleteConsumption,
+}) {
   const [selectedSet, setSelectedSet] = useState(null);
+  const [aSupprimer, setASupprimer] = useState(null);
+  const customKinetics = useStore((s) => s.customKinetics);
+  const subKinetics = useStore((s) => s.subKinetics);
+  // 1.72 : la voie est désormais affichée dans les listes — c'est elle qui détermine la courbe
+  const voieDe = (c) => {
+    const k = resolveKinetic(c.kineticId || subKinetics[c.substanceId ?? c.substance_id]?.fav || null, customKinetics);
+    return k ? (ROUTE_LABELS[k.route] || k.name || null) : null;
+  };
 
   const presentSubstances = useMemo(() => {
     if (!consumptions) return [];
@@ -134,25 +150,42 @@ export default function GlobalHistoryView({ consumptions, substancesById, onTapC
                 const sid = c.substanceId ?? c.substance_id;
                 const sub = substancesById?.[sid];
                 return (
-                  <Pressable
+                  <PriseRow
                     key={c.id}
+                    timestamp={c.timestamp}
+                    color={sub?.color}
+                    nom={sub?.name || '—'}
+                    voie={voieDe(c)}
+                    dosage={c.dosage}
+                    notes={c.notes}
+                    droite="compteur"
                     onPress={() => onTapConsumption?.(c)}
-                    style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}
-                  >
-                    <View style={[styles.bullet, { backgroundColor: sub?.color || theme.colors.textFaint }]} />
-                    <Text style={styles.time}>{formatTime(c.timestamp)}</Text>
-                    <Text style={styles.subName} numberOfLines={1}>{sub?.name || '—'}</Text>
-                    {c.dosage != null && c.dosage !== '' && (
-                      <Text style={styles.dosage}>{c.dosage}</Text>
-                    )}
-                    <LiveCounter timestamp={c.timestamp} style={styles.timeAgo} />
-                  </Pressable>
+                    onEdit={() => onEditConsumption?.(c)}
+                    onDelete={() => setASupprimer({ c, sub })}
+                  />
                 );
               })}
             </View>
           )}
         />
       )}
+
+      <ConfirmModal
+        visible={!!aSupprimer}
+        title="Supprimer cette prise ?"
+        message={aSupprimer
+          ? `${aSupprimer.sub?.name || ''} · ${formatDateTime(aSupprimer.c.timestamp)}\nLa prise sera supprimée définitivement.`
+          : ''}
+        cancelLabel="Annuler"
+        confirmLabel="Supprimer"
+        destructive
+        onCancel={() => setASupprimer(null)}
+        onConfirm={async () => {
+          const p = aSupprimer;
+          setASupprimer(null);
+          if (p) { haptics.success(); await onDeleteConsumption?.(p.c); }
+        }}
+      />
     </View>
   );
 }

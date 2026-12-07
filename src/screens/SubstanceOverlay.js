@@ -16,7 +16,7 @@ import { theme } from '../theme';
 import { useStore } from '../store';
 import { useSubstancePages } from './SubstanceScreen';
 
-const TABS = ['calendar', 'kinetics', 'history', 'stats'];
+const TABS = ['calendar', 'history', 'kinetics', 'stats'];
 const AnimatedPager = Reanimated.createAnimatedComponent(PagerView);
 export const SLIDE_MS = 280;               // = vitesse du défilement entre les pages
 const SLIDE_EASE = Easing.out(Easing.cubic);
@@ -65,18 +65,23 @@ export default function SubstanceOverlay({ sub, headerH, tabsH0 = 96, onOpened, 
   const openedOnce = useRef(false);
   useEffect(() => {
     if (!sub) return undefined;
-    setVisited({ calendar: true });
+    // 1.72 : openSubstance(id, { tab }) — arriver directement sur un onglet (ex. depuis la
+    // cinétique globale, où une prise renvoie à la cinétique de sa substance)
+    const cible = sub.tab && TABS.indexOf(sub.tab) > 0 ? TABS.indexOf(sub.tab) : 0;
+    setVisited(cible > 0 ? { calendar: true, [TABS[cible]]: true } : { calendar: true });
     // Recherche et Stats construites APRÈS l'arrivée (pas pendant le glissement)
     const t = setTimeout(() => setVisited({ calendar: true, history: true, stats: true, kinetics: true }), 800);
     let t2 = null;
+    let t3 = null;
     if (!openedOnce.current) {
       openedOnce.current = true;
       ox.value = winW;
       t2 = setTimeout(startOpen, 400); // filet : on part quand même
-    } else if (pageRef.current !== 0) {
-      pagerRef.current?.setPageWithoutAnimation(0);
+    } else if (pageRef.current !== cible) {
+      pagerRef.current?.setPageWithoutAnimation(cible);
     }
-    return () => { clearTimeout(t); clearTimeout(t2); };
+    if (cible > 0) t3 = setTimeout(() => pagerRef.current?.setPageWithoutAnimation(cible), 60);
+    return () => { clearTimeout(t); clearTimeout(t2); clearTimeout(t3); };
   }, [sub?.tick]); // eslint-disable-line
 
   const opened = () => { setHw(false); onOpened?.(); };
@@ -150,8 +155,8 @@ export default function SubstanceOverlay({ sub, headerH, tabsH0 = 96, onOpened, 
               }}
             >
               <View key="s-calendar" style={[styles.fill, { paddingTop: tabsH }]}>{s.calendar}</View>
-              <View key="s-kinetics" style={[styles.fill, { paddingTop: tabsH }]}>{s.kinetics}</View>
               <View key="s-history" style={[styles.fill, { paddingTop: tabsH }]}>{s.history}</View>
+              <View key="s-kinetics" style={[styles.fill, { paddingTop: tabsH }]}>{s.kinetics}</View>
               <View key="s-stats" style={[styles.fill, { paddingTop: tabsH }]}>{s.stats}</View>
             </AnimatedPager>
             {/* Onglets + petit compteur : fixes entre les 4 pages */}
