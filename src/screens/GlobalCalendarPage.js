@@ -19,6 +19,7 @@ import AnimatedTabs from '../components/AnimatedTabs';
 import { formatDayKey } from '../utils/dates';
 import { marquer, chrono } from '../utils/perfLog';
 import { stabiliserMap } from '../utils/stables';
+import { useGelPage } from '../utils/gel';
 
 
 // 1.49 — Global en pages du défilement principal (Liste · Calendrier · Recherche · Stats · Cinétique),
@@ -115,7 +116,7 @@ export function useGlobalPages({ activeTab, goTab, visited = {}, pos }) {
   );
 
   // 1.51 : pages mémorisées → pas redessinées quand l'écran principal change (onglet, substance…)
-  const calendar = useMemo(() => (
+  const calendar = useGelPage(activeTab === 'calendar', () => (
     <View style={{ flex: 1 }}>
       <ScrollableCalendar
         apiRef={calApi}
@@ -150,7 +151,7 @@ export function useGlobalPages({ activeTab, goTab, visited = {}, pos }) {
     goTab('calendar');
     setTimeout(() => calApi.current?.jumpToDay(formatDayKey(ts), ts, teinte), 260);
   };
-  const history = useMemo(() => (visited.history ? (
+  const history = useGelPage(activeTab === 'history', () => (visited.history ? (
     <GlobalHistoryView
       consumptions={allConsumptions}
       substancesById={substancesById}
@@ -163,7 +164,7 @@ export function useGlobalPages({ activeTab, goTab, visited = {}, pos }) {
     />
   ) : null), [visited.history, allConsumptions, substancesById]);
 
-  const stats = useMemo(() => (visited.stats ? (
+  const stats = useGelPage(activeTab === 'stats', () => (visited.stats ? (
     <View style={{ flex: 1 }}>
       <StatsView
         mode="global"
@@ -175,7 +176,7 @@ export function useGlobalPages({ activeTab, goTab, visited = {}, pos }) {
   ) : null), [visited.stats, consumptionsBySubstance, substancesById, navigation]);
 
   // 1.64 : 4e page — toutes les substances sur le même axe
-  const kinetics = useMemo(() => (visited.kinetics ? (
+  const kinetics = useGelPage(activeTab === 'kinetics', () => (visited.kinetics ? (
     <KineticsPage
       mode="global"
       onOuvrirSubstance={(id) => useStore.getState().openSubstance(id, { tab: 'kinetics' })}

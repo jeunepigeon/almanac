@@ -30,6 +30,7 @@ import { resolveKinetic } from '../utils/kinetics';
 import { ROUTE_LABELS } from '../data/kinetics';
 import { marquer, chrono } from '../utils/perfLog';
 import { stabiliserMap } from '../utils/stables';
+import { useGelPage } from '../utils/gel';
 
 // 1.50 — Une substance = les mêmes 3 pages que Global (Calendrier · Recherche · Stats), placées par
 // MainScreen à droite de la liste, à la place de Global : même code de navigation, mêmes gestes
@@ -156,7 +157,7 @@ export function useSubstancePages({ sub, activeTab, goTab, visited = {}, onBack,
 
   // 1.51 : pages mémorisées (pas redessinées à chaque changement de l'écran principal)
   const subColor = substance?.color;
-  const calendar = useMemo(() => (substance ? (
+  const calendar = useGelPage(activeTab === 'calendar', () => (substance ? (
     <ScrollableCalendar
       markersByDay={markersByDay}
       showSoberFill={true}
@@ -166,14 +167,14 @@ export function useSubstancePages({ sub, activeTab, goTab, visited = {}, onBack,
       onPlaced={onCalendarPlaced}
       apiRef={calApi}
     />
-  ) : null), [!!substance, markersByDay, subColor]); // eslint-disable-line
+  ) : null), [!!substance, markersByDay, subColor]);
   // 1.72 : la ligne renvoie au calendrier sur ce jour, qui flashe — plus de carte du jour
   const allerAuJour = (ts) => {
     marquer('recherche substance : tap sur une prise');
     goTab('calendar');
     setTimeout(() => calApi.current?.jumpToDay(dayKeyOf(ts), ts), 260);
   };
-  const history = useMemo(() => (substance && visited.history ? (
+  const history = useGelPage(activeTab === 'history', () => (substance && visited.history ? (
     <HistoryList
       consumptions={consumptions}
       color={subColor}
@@ -182,8 +183,8 @@ export function useSubstancePages({ sub, activeTab, goTab, visited = {}, onBack,
       onEdit={(c) => setEditing(c)}
       onDelete={(c) => setPendingDelete(c)}
     />
-  ) : null), [!!substance, visited.history, consumptions, subColor, subKinetics, customKinetics]); // eslint-disable-line
-  const stats = useMemo(() => (substance && visited.stats ? (
+  ) : null), [!!substance, visited.history, consumptions, subColor, subKinetics, customKinetics]);
+  const stats = useGelPage(activeTab === 'stats', () => (substance && visited.stats ? (
     <StatsView
       key={substanceId}
       mode="substance"
@@ -192,9 +193,9 @@ export function useSubstancePages({ sub, activeTab, goTab, visited = {}, onBack,
       navigation={navigation}
       substanceId={substanceId}
     />
-  ) : null), [!!substance, visited.stats, consumptions, subColor, substanceId, navigation]); // eslint-disable-line
+  ) : null), [!!substance, visited.stats, consumptions, subColor, substanceId, navigation]);
   // 1.64 : 4e page — la courbe de cinétique de cette substance
-  const kinetics = useMemo(() => (substance && visited.kinetics ? (
+  const kinetics = useGelPage(activeTab === 'kinetics', () => (substance && visited.kinetics ? (
     <KineticsPage
       key={substanceId}
       mode="substance"
@@ -202,7 +203,7 @@ export function useSubstancePages({ sub, activeTab, goTab, visited = {}, onBack,
       onModifier={(c) => setEditing(c)}
       onSupprimer={async (c) => { await deleteConsumption(c.id, substance.id); }}
     />
-  ) : null), [!!substance, visited.kinetics, substanceId, subColor]); // eslint-disable-line
+  ) : null), [!!substance, visited.kinetics, substanceId, subColor]);
 
   if (!substance) return { topBar: null, header: null, calendar: null, history: null, stats: null, kinetics: null, fab: null, modals: null, reorgBar: null };
 
