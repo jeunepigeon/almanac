@@ -17,7 +17,7 @@ import {
 import { BarChart, PieChart, ChartCard, MultiLineChart } from './Charts';
 import { useStore } from '../store';
 import ExtraCounters from './ExtraCounters';
-import { chrono } from '../utils/perfLog';
+import { chrono, compter } from '../utils/perfLog';
 
 const WEEKDAY_LABELS = ['L', 'M', 'M', 'J', 'V', 'S', 'D'];
 const HOUR_LABELS_24 = ['0','','','','','','6','','','','','','12','','','','','','18','','','','',''];
@@ -41,6 +41,7 @@ export default function StatsView({
   navigation,
   substanceId,
 }) {
+  compter('StatsView');
   const [windowId, setWindowId] = useState('30d');
   const [pieSelection, setPieSelection] = useState(null);
   const [infoVisible, setInfoVisible] = useState(false);

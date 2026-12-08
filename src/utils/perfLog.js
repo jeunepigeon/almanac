@@ -30,6 +30,7 @@ let derniereImage = 0;
 let pireImage = 0;
 let consoleOrigine = null;
 const abonnes = new Set();
+const compteurs = new Map();   // nom de composant -> nombre de rendus
 
 const horodatage = () => `+${((Date.now() - t0) / 1000).toFixed(2).padStart(6, ' ')}s`;
 
@@ -52,6 +53,35 @@ export function chrono(nom, fn, seuilMs = 8) {
   const d = Date.now() - t;
   if (d >= seuilMs) { try { pousser(`${horodatage()}  DUREE    ${nom} : ${d} ms`); } catch { /* vide */ } }
   return r;
+}
+
+// Variante asynchrone : pour ce qui traverse le pont natif, comme SQLite.
+export async function chronoAsync(nom, fn, seuilMs = 8) {
+  if (!enCours) return fn();
+  const t = Date.now();
+  const r = await fn();
+  const d = Date.now() - t;
+  if (d >= seuilMs) { try { pousser(`${horodatage()}  DUREE    ${nom} : ${d} ms`); } catch { /* vide */ } }
+  return r;
+}
+
+// Mesure le temps jusqu'à la PROCHAINE image. Appelée juste après une mise à jour du state,
+// elle capture tout ce que le chronomètre synchrone rate : le rendu React et la mise à jour
+// des vues natives, qui se produisent après la fin de la fonction en cours.
+export function mesurerRendu(nom, seuilMs = 16) {
+  if (!enCours) return;
+  const t = Date.now();
+  requestAnimationFrame(() => {
+    const d = Date.now() - t;
+    if (enCours && d >= seuilMs) { try { pousser(`${horodatage()}  RENDU    ${nom} : ${d} ms`); } catch { /* vide */ } }
+  });
+}
+
+// Compte les rendus d'un composant. Répond à une question qu'aucun chronomètre ne tranche :
+// qu'est-ce qui se redessine, et combien de fois.
+export function compter(nom) {
+  if (!enCours) return;
+  try { compteurs.set(nom, (compteurs.get(nom) || 0) + 1); } catch { /* vide */ }
 }
 
 export function enregistrementEnCours() { return enCours; }
@@ -92,6 +122,7 @@ export function demarrer() {
   try {
     enCours = true;
     lignes = [];
+    compteurs.clear();
     t0 = Date.now();
     frames = 0;
     dernierFps = -99;
@@ -145,6 +176,14 @@ export function demarrer() {
 export function arreter(raison = 'arrêt manuel') {
   if (!enCours) return;
   try {
+    if (compteurs.size) {
+      pousser('');
+      pousser('# rendus par composant');
+      for (const [nom, n] of [...compteurs.entries()].sort((a, b) => b[1] - a[1])) {
+        pousser(`#   ${String(n).padStart(5)}  ${nom}`);
+      }
+      pousser('');
+    }
     pousser(`${horodatage()}  — ${raison} —`);
     enCours = false;
     debrancherConsole();

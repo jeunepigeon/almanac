@@ -34,6 +34,7 @@ import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { theme } from '../theme';
 import haptics from '../utils/haptics';
 import { BANNER_HEIGHT, HALF_SCALE, FADE_MS } from './Banners';
+import { compter } from '../utils/perfLog';
 
 const H1 = BANNER_HEIGHT;
 export const SPACER_HEIGHT = 16;   // espace sous les bandeaux (pilule « + » posée sur la dernière ligne)
@@ -158,6 +159,7 @@ export default function BannerGrid({
   onSlots = null,       // 1.52 : cases en pointillés dessinées par le parent, en haut de l'écran
   beforeToggle = null,  // 1.53 : () → ms d'attente (la liste remonte d'abord en haut), ou 0
 }) {
+  compter('BannerGrid');
   // 1.62 : géométrie (liste ou partage)
   const GC = cell || GRID_DEFAULT;
   const H1L = GC.h1; const HHL = GC.h1 * HALF_SCALE;

@@ -15,7 +15,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { theme } from '../theme';
 import haptics from '../utils/haptics';
 import useToday from '../utils/useToday';
-import { marquer } from '../utils/perfLog';
+import { marquer, compter } from '../utils/perfLog';
 
 // Calendrier scrollable vertical inversé (v1.1.12).
 // - Mois courant EN BAS, on remonte vers le passé EN HAUT
@@ -171,6 +171,7 @@ const DayCell = memo(function DayCell({ date, markers, isToday, isFuture, isSobe
 const MonthGrid = memo(function MonthGrid({ year, month, markersByDay, onDayPress, showSoberFill, todayTime, flashKey, flashColor, flashNonce }) {
   // 1.79 : la grille se recalculait à chaque rendu du mois, y compris quand seul un flash
   // d'un autre mois avait changé. 42 cases, 42 Date, à chaque fois.
+  compter('MonthGrid');
   const cells = useMemo(() => {
     const firstDay = new Date(year, month, 1);
     const startWeekday = (firstDay.getDay() + 6) % 7;

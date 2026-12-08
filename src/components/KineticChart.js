@@ -7,7 +7,7 @@ import { View, Dimensions } from 'react-native';
 import Svg, { Path, Circle, Line, Text as SvgText, G } from 'react-native-svg';
 import { theme } from '../theme';
 import { serie, maxSerie, valeur, dureeTotale } from '../utils/kinetics';
-import { chrono } from '../utils/perfLog';
+import { chrono, compter } from '../utils/perfLog';
 
 const { width: SCREEN_W } = Dimensions.get('window');
 const H_MS = 3600000;
@@ -27,6 +27,7 @@ export default function KineticChart({
   // le useMemo ne servait à rien : jusqu'à 240 points par courbe recalculés à chaque rendu du
   // parent. Arrondi à la minute, la valeur est stable et le cache tient. Le décalage maximal
   // est de 60 s, invisible même sur la fenêtre de 3 h.
+  compter('KineticChart');
   const now = Math.floor(nowBrut / 60_000) * 60_000;
 
   const padL = 2;
