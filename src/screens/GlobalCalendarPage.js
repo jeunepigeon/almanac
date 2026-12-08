@@ -18,6 +18,7 @@ import TopCounter from '../components/TopCounter';
 import AnimatedTabs from '../components/AnimatedTabs';
 import { formatDayKey } from '../utils/dates';
 import { marquer, chrono } from '../utils/perfLog';
+import { stabiliserMap } from '../utils/stables';
 
 
 // 1.49 — Global en pages du défilement principal (Liste · Calendrier · Recherche · Stats · Cinétique),
@@ -82,6 +83,7 @@ export function useGlobalPages({ activeTab, goTab, visited = {}, pos }) {
   }, [allConsumptions]);
 
   // Points du calendrier : substances UNIQUES du jour, dans l'ordre de leur 1re prise (max 10)
+  const marqueursPrec = useRef(null);
   const markersByDay = useMemo(() => chrono('global : marqueurs du calendrier', () => {
     const result = {};
     for (const k of Object.keys(byDay)) {
@@ -96,7 +98,9 @@ export function useGlobalPages({ activeTab, goTab, visited = {}, pos }) {
       }
       result[k] = colors;
     }
-    return result;
+    const stable = stabiliserMap(result, marqueursPrec.current);
+    marqueursPrec.current = stable;
+    return stable;
   }), [byDay, substancesById]);
 
   const consosForDay = dayDetail ? (byDay[dayDetail.dayKey] || EMPTY_LIST) : EMPTY_LIST;

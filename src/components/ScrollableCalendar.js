@@ -522,11 +522,12 @@ export default function ScrollableCalendar({
     ? `${MONTHS_FR[months[visibleIdx].month]} ${months[visibleIdx].year}`
     : '';
 
-  const getItemLayout = (_data, index) => ({
+  // identité stable : passée en ligne, elle forçait la liste à se réévaluer à chaque rendu
+  const getItemLayout = useCallback((_data, index) => ({
     length: MONTH_ITEM_HEIGHT,
     offset: MONTH_ITEM_HEIGHT * index,
     index,
-  });
+  }), []);
 
   const renderItem = useCallback(({ item }) => (
     <MonthGrid
@@ -640,7 +641,12 @@ export default function ScrollableCalendar({
         onViewableItemsChanged={onViewableItemsChanged}
         viewabilityConfig={viewabilityConfig}
         initialNumToRender={3}
-        maxToRenderPerBatch={4}
+        // 1.91 : deux mois par lot au lieu de quatre, et un délai de regroupement. Pendant un
+        // glissement rapide la liste montait jusqu'à quatre mois dans la même image — chacun
+        // construit 42 cases — d'où les images à 100-200 ms en continu. Le contenu arrive un
+        // peu plus tard mais chaque image reste courte.
+        maxToRenderPerBatch={2}
+        updateCellsBatchingPeriod={80}
         windowSize={5}
         // 1.57 : PAS de removeClippedSubviews — quand la page d'une substance glisse (retour), Android
         // croyait les mois hors écran et les retirait / remettait → le calendrier clignotait

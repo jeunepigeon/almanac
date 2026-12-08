@@ -29,6 +29,7 @@ import PriseRow from '../components/PriseRow';
 import { resolveKinetic } from '../utils/kinetics';
 import { ROUTE_LABELS } from '../data/kinetics';
 import { marquer, chrono } from '../utils/perfLog';
+import { stabiliserMap } from '../utils/stables';
 
 // 1.50 — Une substance = les mêmes 3 pages que Global (Calendrier · Recherche · Stats), placées par
 // MainScreen à droite de la liste, à la place de Global : même code de navigation, mêmes gestes
@@ -134,13 +135,16 @@ export function useSubstancePages({ sub, activeTab, goTab, visited = {}, onBack,
   // Nouvelle substance ouverte : fenêtres fermées
   useEffect(() => { setDayDetail(null); setEditing(null); setLogOpen(false); setNotifOpen(false); }, [substanceId]);
 
+  const marqueursPrec = useRef(null);
   const markersByDay = useMemo(() => chrono('substance : marqueurs du calendrier', () => {
     if (!consumptions || !substance) return {};
     const map = {};
     for (const c of consumptions) {
       if (!map[c.dayKey]) map[c.dayKey] = [substance.color];
     }
-    return map;
+    const stable = stabiliserMap(map, marqueursPrec.current);
+    marqueursPrec.current = stable;
+    return stable;
   }), [consumptions, substance]);
 
   const consosForDay = useMemo(() => {
