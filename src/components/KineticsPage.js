@@ -17,7 +17,7 @@ import PriseRow from './PriseRow';
 import ConfirmModal from './ConfirmModal';
 import haptics from '../utils/haptics';
 import { formatDateTime } from '../utils/dates';
-import { marquer } from '../utils/perfLog';
+import { marquer, chrono } from '../utils/perfLog';
 
 const H_MS = 3600000;
 
@@ -43,7 +43,7 @@ export default function KineticsPage({ mode = 'substance', substance = null, onO
 
   // Une prise enregistrée sans cinétique reprend la favorite de sa substance : la cinétique
   // suit la prise, donc l'historique se trace aussi.
-  const prises = useMemo(() => {
+  const prises = useMemo(() => chrono('cinétique : prises de la fenêtre', () => {
     const brut = mode === 'substance' ? (consumptionsBySub[substance?.id] || []) : allConsumptions;
     const now = Date.now();
     const debut = now - (fenetreH * H_MS * 3) / 4;
@@ -68,7 +68,7 @@ export default function KineticsPage({ mode = 'substance', substance = null, onO
       });
     }
     return out.sort((a, b) => b.timestamp - a.timestamp);
-  }, [mode, substance, consumptionsBySub, allConsumptions, customKinetics, subKinetics, fenetreH, parId]);
+  }), [mode, substance, consumptionsBySub, allConsumptions, customKinetics, subKinetics, fenetreH, parId]);
 
   const nbAccolees = mode === 'substance'
     ? (subKinetics[substance?.id]?.ids.length || 0)

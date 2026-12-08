@@ -12,7 +12,7 @@ import { formatDateTime } from '../utils/dates';
 import { useStore } from '../store';
 import { resolveKinetic } from '../utils/kinetics';
 import { ROUTE_LABELS } from '../data/kinetics';
-import { marquer } from '../utils/perfLog';
+import { marquer, chrono } from '../utils/perfLog';
 
 // 1.89 : le bloc d'un jour devient un composant mémoïsé. Il était recréé en ligne dans
 // renderItem, donc React le reconstruisait entièrement à chaque rendu de la liste.
@@ -88,7 +88,7 @@ export default function GlobalHistoryView({
       .sort((a, b) => a.color.localeCompare(b.color));
   }, [consumptions, substancesById]);
 
-  const filtered = useMemo(() => {
+  const filtered = useMemo(() => chrono('recherche globale : filtrage', () => {
     if (!consumptions) return null;
     if (!selectedSet) return consumptions; // Toutes
 
@@ -120,9 +120,9 @@ export default function GlobalHistoryView({
       const sid = c.substanceId ?? c.substance_id;
       return matchingDays.has(d.getTime()) && selectedSet.has(sid);
     });
-  }, [consumptions, selectedSet]);
+  }), [consumptions, selectedSet]);
 
-  const grouped = useMemo(() => {
+  const grouped = useMemo(() => chrono('recherche globale : regroupement par jour', () => {
     if (!filtered) return [];
     const map = new Map();
     for (const c of filtered) {
@@ -138,7 +138,7 @@ export default function GlobalHistoryView({
         dayTs: k,
         items: items.sort((a, b) => a.timestamp - b.timestamp),
       }));
-  }, [filtered]);
+  }), [filtered]);
 
   const toggleSubstance = (subId) => {
     setSelectedSet((prev) => {

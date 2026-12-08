@@ -17,7 +17,7 @@ import ReorgBar from '../components/ReorgBar';
 import TopCounter from '../components/TopCounter';
 import AnimatedTabs from '../components/AnimatedTabs';
 import { formatDayKey } from '../utils/dates';
-import { marquer } from '../utils/perfLog';
+import { marquer, chrono } from '../utils/perfLog';
 
 
 // 1.49 — Global en pages du défilement principal (Liste · Calendrier · Recherche · Stats · Cinétique),
@@ -82,7 +82,7 @@ export function useGlobalPages({ activeTab, goTab, visited = {}, pos }) {
   }, [allConsumptions]);
 
   // Points du calendrier : substances UNIQUES du jour, dans l'ordre de leur 1re prise (max 10)
-  const markersByDay = useMemo(() => {
+  const markersByDay = useMemo(() => chrono('global : marqueurs du calendrier', () => {
     const result = {};
     for (const k of Object.keys(byDay)) {
       const seen = new Set();
@@ -97,7 +97,7 @@ export function useGlobalPages({ activeTab, goTab, visited = {}, pos }) {
       result[k] = colors;
     }
     return result;
-  }, [byDay, substancesById]);
+  }), [byDay, substancesById]);
 
   const consosForDay = dayDetail ? (byDay[dayDetail.dayKey] || EMPTY_LIST) : EMPTY_LIST;
 

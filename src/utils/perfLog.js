@@ -43,6 +43,17 @@ export function marquer(quoi) {
   try { pousser(`${horodatage()}  ACTION   ${quoi}`); } catch { /* jamais fatal */ }
 }
 
+// Chronomètre une opération et n'écrit que si elle a coûté quelque chose de visible.
+// Hors enregistrement, ne coûte qu'une comparaison avant d'exécuter la fonction telle quelle.
+export function chrono(nom, fn, seuilMs = 8) {
+  if (!enCours) return fn();
+  const t = Date.now();
+  const r = fn();
+  const d = Date.now() - t;
+  if (d >= seuilMs) { try { pousser(`${horodatage()}  DUREE    ${nom} : ${d} ms`); } catch { /* vide */ } }
+  return r;
+}
+
 export function enregistrementEnCours() { return enCours; }
 
 export function abonner(fn) {

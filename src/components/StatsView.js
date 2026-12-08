@@ -17,6 +17,7 @@ import {
 import { BarChart, PieChart, ChartCard, MultiLineChart } from './Charts';
 import { useStore } from '../store';
 import ExtraCounters from './ExtraCounters';
+import { chrono } from '../utils/perfLog';
 
 const WEEKDAY_LABELS = ['L', 'M', 'M', 'J', 'V', 'S', 'D'];
 const HOUR_LABELS_24 = ['0','','','','','','6','','','','','','12','','','','','','18','','','','',''];
@@ -61,13 +62,13 @@ export default function StatsView({
     return windowRange(windowId, now);
   }, [windowId, customStart, customEnd]);
 
-  const subStats = useMemo(() => {
+  const subStats = useMemo(() => chrono('stats : par substance', () => {
     if (mode !== 'substance') return null;
     const range = windowId === 'custom' ? effectiveRange : null;
     return computeStats(consumptions || [], windowId, { customRange: range, useDoses: useDoses });
-  }, [mode, consumptions, windowId, effectiveRange, useDoses]);
+  }), [mode, consumptions, windowId, effectiveRange, useDoses]);
 
-  const globalStats = useMemo(() => {
+  const globalStats = useMemo(() => chrono('stats : global', () => {
     if (mode !== 'global') return null;
     const range = windowId === 'custom' ? effectiveRange : null;
     return computeGlobalStats(
@@ -77,9 +78,9 @@ export default function StatsView({
       now,
       { activeOnly: true, customRange: range }
     );
-  }, [mode, consumptionsBySubstance, substancesById, windowId, effectiveRange]);
+  }), [mode, consumptionsBySubstance, substancesById, windowId, effectiveRange]);
 
-  const aggregateStats = useMemo(() => {
+  const aggregateStats = useMemo(() => chrono('stats : agrégats', () => {
     if (mode !== 'global') return null;
     const allConsos = [];
     for (const subId of Object.keys(consumptionsBySubstance || {})) {
@@ -90,7 +91,7 @@ export default function StatsView({
     }
     const range = windowId === 'custom' ? effectiveRange : null;
     return computeStats(allConsos, windowId, { customRange: range, useDoses: useDoses });
-  }, [mode, consumptionsBySubstance, substancesById, windowId, effectiveRange, pieSelection, useDoses]);
+  }), [mode, consumptionsBySubstance, substancesById, windowId, effectiveRange, pieSelection, useDoses]);
 
   const stats = subStats || aggregateStats;
 

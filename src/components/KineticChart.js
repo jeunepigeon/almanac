@@ -7,6 +7,7 @@ import { View, Dimensions } from 'react-native';
 import Svg, { Path, Circle, Line, Text as SvgText, G } from 'react-native-svg';
 import { theme } from '../theme';
 import { serie, maxSerie, valeur, dureeTotale } from '../utils/kinetics';
+import { chrono } from '../utils/perfLog';
 
 const { width: SCREEN_W } = Dimensions.get('window');
 const H_MS = 3600000;
@@ -39,7 +40,7 @@ export default function KineticChart({
   // 1.72 : une courbe par groupe (une par substance au global). Additionner les niveaux de
   // deux molécules en un seul nombre n'avait aucun sens, et la saturation du redose se
   // calculait entre substances différentes.
-  const { groupes, max, prisesVisibles } = useMemo(() => {
+  const { groupes, max, prisesVisibles } = useMemo(() => chrono('cinétique : calcul des courbes', () => {
     const utiles = prises.filter((p) => p.k && p.timestamp <= t1
       && p.timestamp + dureeTotale(p.k) * 60000 >= t0);
     const paquets = new Map();
@@ -57,7 +58,7 @@ export default function KineticChart({
     // 1.73 : le plateau ne touche plus le haut du cadre — à 100 % il donnait l'impression
     // d'avoir saturé quelque chose, alors qu'une dose normale vaut 1 par construction
     return { groupes: gs, max: Math.max(1, ...gs.map((g) => g.pic)) * 1.5, prisesVisibles: utiles };
-  }, [prises, t0, t1, color]);
+  }), [prises, t0, t1, color]);
 
   const w = width - padL - padR;
   const h = height - padT - padB;

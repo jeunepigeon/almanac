@@ -33,7 +33,7 @@ import * as Crypto from 'expo-crypto';
 import { getJSON, setJSON } from '../utils/prefs';
 import { canonKinetic, memeCinetique, resolveKinetic } from '../utils/kinetics';
 import { formatDayKey } from '../utils/dates';
-import { marquer } from '../utils/perfLog';
+import { marquer, chrono } from '../utils/perfLog';
 
 // --- Stock central des prises (1.31) ---
 // Toutes les prises sont lues UNE fois (au chargement), puis tenues à jour en mémoire à chaque
@@ -98,6 +98,10 @@ function normalizeRules(list) {
 
 // Applique un changement aux listes d'une substance + liste globale, retrie, recalcule sa dernière prise
 function applyConsumptionChange(state, substanceId, updateSubList, updateAll) {
+  return chrono('store : recalcul après écriture', () => appliquerChangement(state, substanceId, updateSubList, updateAll));
+}
+
+function appliquerChangement(state, substanceId, updateSubList, updateAll) {
   const list = updateSubList(state.consumptionsBySubstance[substanceId] || []).sort(byTsDesc);
   const bySub = { ...state.consumptionsBySubstance, [substanceId]: list };
   const lastTimestamps = { ...state.lastTimestamps };
