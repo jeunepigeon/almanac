@@ -514,26 +514,28 @@ export default function SettingsScreen() {
             </Text>
           </View>
         </View>
-        <View style={styles.perfOutils}>
-          <TouchableOpacity
-            onPress={() => (recording ? perfLog.arreter() : perfLog.demarrer())}
-            hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-            style={styles.perfBtn}
-          >
-            <MaterialCommunityIcons
-              name={recording ? 'stop' : 'play'}
-              size={20}
-              color={recording ? theme.colors.danger : theme.colors.text}
-            />
-          </TouchableOpacity>
-          <Switch
-            value={perfOverlay}
-            onValueChange={(v) => setPerfOverlay(v)}
-            trackColor={{ false: theme.colors.border, true: theme.colors.textMuted }}
-            thumbColor={perfOverlay ? theme.colors.text : theme.colors.textMuted}
-          />
-        </View>
+        <Switch
+          value={perfOverlay}
+          onValueChange={(v) => setPerfOverlay(v)}
+          trackColor={{ false: theme.colors.border, true: theme.colors.textMuted }}
+          thumbColor={perfOverlay ? theme.colors.text : theme.colors.textMuted}
+        />
       </View>
+      {/* 1.87 : l'enregistrement a sa propre ligne. Collé à l'interrupteur, le bouton était
+          écrasé par le texte d'explication à sa gauche et devenait invisible. */}
+      <TouchableOpacity
+        style={styles.row}
+        onPress={() => (recording ? perfLog.arreter() : perfLog.demarrer())}
+      >
+        <Text style={styles.rowLabel}>
+          {recording ? 'Arrêter l\'enregistrement' : 'Enregistrer une session'}
+        </Text>
+        <MaterialCommunityIcons
+          name={recording ? 'stop-circle-outline' : 'play-circle-outline'}
+          size={24}
+          color={recording ? theme.colors.danger : theme.colors.text}
+        />
+      </TouchableOpacity>
       <TouchableOpacity style={styles.row} onPress={sortirLogs}>
         <Text style={styles.rowLabel}>Copier les logs</Text>
         <Text style={styles.rowValue}>{recording ? 'enregistrement en cours' : 'presse-papier'}</Text>
@@ -939,8 +941,6 @@ export default function SettingsScreen() {
 }
 
 const styles = StyleSheet.create({
-  perfOutils: { flexDirection: 'row', alignItems: 'center', gap: 14 },
-  perfBtn: { padding: 2 },
   topBar: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: theme.spacing.md, gap: theme.spacing.md, backgroundColor: theme.colors.background },
   topBtn: { padding: 4, height: 56, justifyContent: 'center' },
   topTitle: { flex: 1, color: theme.colors.text, fontSize: 20, fontWeight: '300', letterSpacing: 1 },
