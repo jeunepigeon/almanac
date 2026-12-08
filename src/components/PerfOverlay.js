@@ -7,7 +7,7 @@
 // ralentissement de notre code. L'inverse n'est pas vrai : un à-coup venant du fil natif
 // (mise en page Android, décodage d'image) n'y apparaît pas.
 import { useEffect, useRef, useState } from 'react';
-import { View, Text, StyleSheet, Modal } from 'react-native';
+import { View, Text, StyleSheet } from 'react-native';
 import Svg, { Polyline } from 'react-native-svg';
 import { useStore } from '../store';
 
@@ -73,8 +73,7 @@ export default function PerfOverlay() {
   const couleur = fps >= 50 ? '#01C853' : fps >= 30 ? '#FEC107' : '#E0524C';
 
   return (
-    <Modal visible transparent statusBarTranslucent animationType="none" onRequestClose={() => {}}>
-      <View pointerEvents="none" style={styles.plein}>
+    <View pointerEvents="none" style={styles.plein}>
         <View style={styles.coin}>
           <Text style={[styles.nombre, { color: couleur }]}>{fps}</Text>
           <Svg width={L} height={H}>
@@ -83,13 +82,12 @@ export default function PerfOverlay() {
             )}
           </Svg>
         </View>
-      </View>
-    </Modal>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  plein: { flex: 1, backgroundColor: 'transparent' },
+  plein: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, zIndex: 9999, elevation: 9999 },
   coin: { position: 'absolute', top: 40, left: 10, flexDirection: 'row', alignItems: 'center', gap: 6 },
   nombre: { fontSize: 16, fontWeight: '700', fontVariant: ['tabular-nums'],
     textShadowColor: '#000', textShadowRadius: 3, textShadowOffset: { width: 0, height: 0 } },

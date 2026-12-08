@@ -44,14 +44,14 @@ function pousser(ligne) {
 // Repère posé par l'app. Sans enregistrement en cours, ne coûte qu'une comparaison.
 export function marquer(quoi) {
   if (!enCours) return;
-  pousser(`${horodatage()}  ACTION   ${quoi}`);
+  try { pousser(`${horodatage()}  ACTION   ${quoi}`); } catch { /* le debug ne casse jamais l'app */ }
 }
 
 // Compteur de rendus d'un composant. Sert à prouver qu'un mémo fait son travail : si une liste
 // de 8 lignes visibles affiche 400 rendus sur une minute, c'est qu'elle se refait sans raison.
 export function compter(nom) {
   if (!enCours) return;
-  compteurs.set(nom, (compteurs.get(nom) || 0) + 1);
+  try { compteurs.set(nom, (compteurs.get(nom) || 0) + 1); } catch { /* idem */ }
 }
 
 // Chronomètre une opération et n'écrit que si elle a vraiment coûté quelque chose.

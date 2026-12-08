@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import {
-  View, Text, StyleSheet, ScrollView, TouchableOpacity, Pressable, Switch, Linking, Animated, Easing, useWindowDimensions, Clipboard,
+  View, Text, StyleSheet, ScrollView, TouchableOpacity, Pressable, Switch, Linking, Animated, Easing, useWindowDimensions,
 } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -144,7 +144,13 @@ export default function SettingsScreen() {
   const copierLogs = async () => {
     const txt = await perfLog.texteEnregistre();
     if (!txt) { setInfoModal({ title: 'Aucun log', message: 'Lance un enregistrement avec le bouton lecture, refais les gestes qui rament, puis arrête-le.' }); return; }
-    Clipboard.setString(txt);
+    try {
+      // eslint-disable-next-line global-require
+      require('react-native').Clipboard.setString(txt);
+    } catch (e) {
+      setInfoModal({ title: 'Copie impossible', message: 'Le presse-papier n\'est pas accessible sur cette version. Dis-le moi, je passerai par un partage.' });
+      return;
+    }
     setInfoModal({ title: 'Copié', message: `${txt.split('\n').length} lignes dans le presse-papier.` });
   };
   const setPerfOverlay = useStore((s) => s.setPerfOverlay);
