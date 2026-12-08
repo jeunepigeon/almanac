@@ -521,21 +521,6 @@ export default function SettingsScreen() {
           thumbColor={perfOverlay ? theme.colors.text : theme.colors.textMuted}
         />
       </View>
-      {/* 1.87 : l'enregistrement a sa propre ligne. Collé à l'interrupteur, le bouton était
-          écrasé par le texte d'explication à sa gauche et devenait invisible. */}
-      <TouchableOpacity
-        style={styles.row}
-        onPress={() => (recording ? perfLog.arreter() : perfLog.demarrer())}
-      >
-        <Text style={styles.rowLabel}>
-          {recording ? 'Arrêter l\'enregistrement' : 'Enregistrer une session'}
-        </Text>
-        <MaterialCommunityIcons
-          name={recording ? 'stop-circle-outline' : 'play-circle-outline'}
-          size={24}
-          color={recording ? theme.colors.danger : theme.colors.text}
-        />
-      </TouchableOpacity>
       <TouchableOpacity style={styles.row} onPress={sortirLogs}>
         <Text style={styles.rowLabel}>Copier les logs</Text>
         <Text style={styles.rowValue}>{recording ? 'enregistrement en cours' : 'presse-papier'}</Text>

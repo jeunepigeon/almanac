@@ -7,7 +7,9 @@
 // ralentissement de notre code. L'inverse n'est pas vrai : un à-coup venant du fil natif
 // (mise en page Android, décodage d'image) n'y apparaît pas.
 import { useEffect, useRef, useState } from 'react';
-import { View, Text, StyleSheet } from 'react-native';
+import { View, Text, Pressable, StyleSheet } from 'react-native';
+import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
+import * as perfLog from '../utils/perfLog';
 import Svg, { Polyline } from 'react-native-svg';
 import { useStore } from '../store';
 
@@ -22,8 +24,13 @@ export default function PerfOverlay() {
   const actif = useStore((s) => s.perfOverlay);
   const [serie, setSerie] = useState(() => []);
   const [fps, setFps] = useState(0);
+  const [enreg, setEnreg] = useState(perfLog.enregistrementEnCours());
   const frames = useRef(0);
   const raf = useRef(null);
+
+  // 1.88 : l'enregistrement se pilote ici, à côté du compteur — dans les paramètres il fallait
+  // quitter l'écran qu'on voulait justement mesurer.
+  useEffect(() => perfLog.abonner(setEnreg), []);
 
   useEffect(() => {
     if (!actif) { setSerie([]); setFps(0); return undefined; }
@@ -73,9 +80,20 @@ export default function PerfOverlay() {
   const couleur = fps >= 50 ? '#01C853' : fps >= 30 ? '#FEC107' : '#E0524C';
 
   return (
-    <View pointerEvents="none" style={styles.plein}>
-        <View style={styles.coin}>
-          <Text style={[styles.nombre, { color: couleur }]}>{fps}</Text>
+    // box-none : seul le bouton reçoit les touches, le reste de l'écran continue de répondre
+    <View pointerEvents="box-none" style={styles.plein}>
+        <View pointerEvents="box-none" style={styles.coin}>
+          <Pressable
+            onPress={() => (enreg ? perfLog.arreter() : perfLog.demarrer())}
+            hitSlop={{ top: 12, bottom: 12, left: 12, right: 8 }}
+          >
+            <MaterialCommunityIcons
+              name={enreg ? 'stop-circle' : 'record-circle-outline'}
+              size={18}
+              color={enreg ? '#E0524C' : '#7A7A7A'}
+            />
+          </Pressable>
+          <Text pointerEvents="none" style={[styles.nombre, { color: couleur }]}>{fps}</Text>
           <Svg width={L} height={H}>
             {serie.length > 1 && (
               <Polyline points={points} fill="none" stroke={couleur} strokeWidth="1.2" />
