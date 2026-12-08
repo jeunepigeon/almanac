@@ -90,6 +90,13 @@ export function mesurerRendu(nom, seuilMs = 16) {
   });
 }
 
+// Compte les rendus d'un composant. Supprimée par accident en 1.97 lors d'un remplacement
+// de bloc trop large : une douzaine de composants l'appellent, l'app rendait un écran gris.
+export function compter(nom) {
+  if (!enCours) return;
+  try { compteurs.set(nom, (compteurs.get(nom) || 0) + 1); } catch { /* vide */ }
+}
+
 export function enregistrementEnCours() { return enCours; }
 
 export function abonner(fn) {
