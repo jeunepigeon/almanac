@@ -122,8 +122,8 @@ function MarkersGrid({ markers }) {
 
 const SANS_MARQUEUR = [];   // 1.79 : identité stable, sinon le memo de DayCell ne sert à rien
 
-const DayCell = memo(function DayCell({ date, markers, isToday, isFuture, isSober, onDayPress, cleJour, horodatage, flashColor, flashNonce }) {
-  compter('DayCell');
+const DayCell = memo(function DayCell({ date, markers, isToday, isFuture, isSober, onDayPress, cleJour, horodatage, flashColor, flashNonce, ou }) {
+  compter(`DayCell ${ou}`);
   const flash = useRef(new Animated.Value(0)).current;
   // Couleur du flash gardée localement : l'overlay reste monté jusqu'à la FIN du fondu
   // (avant : démonté par le parent en plein fondu → palier « opacité faible » puis disparition sèche).
@@ -169,11 +169,15 @@ const DayCell = memo(function DayCell({ date, markers, isToday, isFuture, isSobe
   );
 });
 
-const MonthGrid = memo(function MonthGrid({ year, month, markersByDay, onDayPress, showSoberFill, todayTime, flashKey, flashColor, flashNonce }) {
+const MonthGrid = memo(function MonthGrid({ year, month, markersByDay, onDayPress, showSoberFill, todayTime, flashKey, flashColor, flashNonce, ou }) {
   // 1.79 : la grille se recalculait à chaque rendu du mois, y compris quand seul un flash
   // d'un autre mois avait changé. 42 cases, 42 Date, à chaque fois.
-  compter('MonthGrid');
-  const cells = useMemo(() => {
+  compter(`MonthGrid ${ou}`);
+  // 1.96 : le squelette du mois ne dépend QUE du mois. Avant, il était recalculé dès que les
+  // marqueurs changeaient, et il fabriquait un objet Date neuf par case — deux dates du même
+  // jour ne sont pas la même valeur pour React, donc chaque case se redessinait. C'était la
+  // moitié restante des 4128 rendus.
+  const squelette = useMemo(() => {
     const firstDay = new Date(year, month, 1);
     const startWeekday = (firstDay.getDay() + 6) % 7;
     const daysInMonth = new Date(year, month + 1, 0).getDate();
@@ -185,16 +189,26 @@ const MonthGrid = memo(function MonthGrid({ year, month, markersByDay, onDayPres
         out.push({ key: `e${i}`, date: null });
       } else {
         const date = new Date(year, month, dayNum);
-        const key = dayKeyOf(date);
-        const markers = markersByDay[key] || SANS_MARQUEUR;
-        const isToday = date.getTime() === todayTime;
-        const isFuture = date.getTime() > todayTime;
-        const isSober = showSoberFill && !isFuture && !isToday && markers.length === 0;
-        out.push({ key, date, markers, isToday, isFuture, isSober, timestamp: date.getTime() });
+        out.push({ key: dayKeyOf(date), date, timestamp: date.getTime() });
       }
     }
     return out;
-  }, [year, month, markersByDay, showSoberFill, todayTime]);
+  }, [year, month]);
+
+  // Les marqueurs et les états se lisent par-dessus, sans toucher aux dates.
+  const cells = squelette.map((c) => {
+    if (!c.date) return c;
+    const markers = markersByDay[c.key] || SANS_MARQUEUR;
+    const isToday = c.timestamp === todayTime;
+    const isFuture = c.timestamp > todayTime;
+    return {
+      ...c,
+      markers,
+      isToday,
+      isFuture,
+      isSober: showSoberFill && !isFuture && !isToday && markers.length === 0,
+    };
+  });
 
   return (
     <View style={styles.monthWrap}>
@@ -216,6 +230,7 @@ const MonthGrid = memo(function MonthGrid({ year, month, markersByDay, onDayPres
             flashColor={flashKey && c.key === flashKey ? flashColor : null}
             flashNonce={flashKey && c.key === flashKey ? flashNonce : null}
             onDayPress={c.date ? onDayPress : undefined}
+            ou={ou}
             cleJour={c.key}
             horodatage={c.timestamp}
           />
@@ -234,6 +249,7 @@ export default function ScrollableCalendar({
   compactNav = false, // 1.45 : boutons de navigation −15 % (calendrier d'une substance)
   onPlaced = null,    // 1.58 : appelé une fois calé sur le mois courant (la page peut alors arriver)
   apiRef = null,      // 1.72 : { jumpToDay } pour sauter depuis la Recherche
+  ou = '?',           // 1.97 : étiquette de debug — « substance » ou « global »
 }) {
   const nk = compactNav ? 0.85 : 1;
   const ns = (v) => Math.round(v * nk);
@@ -535,6 +551,7 @@ export default function ScrollableCalendar({
 
   const renderItem = useCallback(({ item }) => (
     <MonthGrid
+      ou={ou}
       year={item.year}
       month={item.month}
       markersByDay={markersByDay}
@@ -547,7 +564,7 @@ export default function ScrollableCalendar({
       flashColor={flashKey && flashKey.startsWith(`${item.year}-${pad2(item.month + 1)}-`)
         ? (flashTeinte || substanceColor || '#FFFFFF') : null}
     />
-  ), [markersByDay, onDayPress, showSoberFill, todayTime, flashKey, flashNonce, substanceColor, flashTeinte]);
+  ), [ou, markersByDay, onDayPress, showSoberFill, todayTime, flashKey, flashNonce, substanceColor, flashTeinte]);
 
   const onViewableItemsChanged = useCallback(({ viewableItems }) => {
     // Ignore pendant un scroll programmé (évite la désynchro entre scroll + dropdown)

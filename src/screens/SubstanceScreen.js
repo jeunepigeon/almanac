@@ -162,6 +162,7 @@ export function useSubstancePages({ sub, activeTab, goTab, visited = {}, onBack,
   const ouvrirJour = useCallback((dayKey, dayTimestamp) => setDayDetail({ dayKey, dayTimestamp }), []);
   const calendar = useGelPage(activeTab === 'calendar', () => (substance ? (
     <ScrollableCalendar
+      ou="substance"
       markersByDay={markersByDay}
       showSoberFill={true}
       showJumpButtons={true}

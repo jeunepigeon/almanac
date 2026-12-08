@@ -131,6 +131,7 @@ export function useGlobalPages({ activeTab, goTab, visited = {}, pos }) {
   const calendar = useGelPage(activeTab === 'calendar', () => (
     <View style={{ flex: 1 }}>
       <ScrollableCalendar
+        ou="global"
         apiRef={calApi}
         markersByDay={markersByDay}
         showSoberFill={true}
