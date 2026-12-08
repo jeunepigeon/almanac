@@ -26,7 +26,6 @@ export default function DayDetailModal({
   title: titleOverride = null, // 1.42 : ex. « Dernières 24 h »
   addLabel = 'Ajouter une consommation',
 }) {
-  compter('DayDetailModal');
   useEffect(() => { marquer(`carte du jour : ${visible ? 'ouverture' : 'fermeture'}`); }, [visible]);
   const showAddBtn = !!onAddPress;
   const title = titleOverride || (dayTimestamp ? formatDateLong(dayTimestamp) : '');
@@ -35,6 +34,7 @@ export default function DayDetailModal({
   // 1.101 : fermée, la modale ne construit rien. Tous les hooks sont au-dessus, l'ordre est
   // donc préservé ; animationType vaut "none", il n'y a aucune animation de sortie à perdre.
   if (!visible) return null;
+  compter('DayDetailModal');
 
   return (
     <BottomSheet visible={visible} title={title} onClose={onClose} keepTitleCase={!!titleOverride}>

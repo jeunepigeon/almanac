@@ -17,7 +17,6 @@ const MAX_HEIGHT = SCREEN_H * 0.85;
 // Props:
 //   visible, title, onClose, children
 export default function BottomSheet({ visible, title, onClose, children, keepTitleCase = false }) {
-  compter('BottomSheet');
   const translateY = useRef(new Animated.Value(SCREEN_H)).current;
   const dragY = useRef(0);
 
@@ -72,6 +71,7 @@ export default function BottomSheet({ visible, title, onClose, children, keepTit
   // 1.101 : fermée, la modale ne construit rien. Tous les hooks sont au-dessus, l'ordre est
   // donc préservé ; animationType vaut "none", il n'y a aucune animation de sortie à perdre.
   if (!visible) return null;
+  compter('BottomSheet');
 
   return (
     <Modal visible={visible} transparent animationType="none" onRequestClose={onClose} statusBarTranslucent>

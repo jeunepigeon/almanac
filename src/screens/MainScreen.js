@@ -99,12 +99,13 @@ export default function MainScreen() {
 
   const tab = page >= 1 ? TABS[page - 1] : TABS[lastGlobal - 1];
   const goTab = useCallback((t) => pagerRef.current?.setPage(1 + TABS.indexOf(t)), []);
-  const g = useGlobalPages({ activeTab: tab, goTab, visited: gVisited, pos });
-
-  // --- Substance (surcouche) : { id, focusDate, notifFlash, tick } ---
+  // 1.103 : sous l'overlay d'une substance, les pages du global n'ont plus à se redessiner
   const [sub, setSub] = useState(null);
   const subRef = useRef(null);
   subRef.current = sub;
+  const g = useGlobalPages({ activeTab: tab, goTab, visited: gVisited, pos, gele: !!sub });
+
+  // --- Substance (surcouche) : { id, focusDate, notifFlash, tick } ---
   const subRequest = useStore((s) => s.subRequest);
   useEffect(() => {
     if (!subRequest) return;

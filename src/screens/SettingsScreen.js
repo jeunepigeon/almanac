@@ -17,6 +17,7 @@ import ExportIcon from '../components/ExportIcon';
 import ImportIcon from '../components/ImportIcon';
 import InfoModal from '../components/InfoModal';
 import * as perfLog from '../utils/perfLog';
+import { lancerStressTest } from '../utils/stressTest';
 import ResultModal from '../components/ResultModal';
 import SubstanceSelectModal from '../components/SubstanceSelectModal';
 import ExportWizard from '../components/ExportWizard';
@@ -521,6 +522,21 @@ export default function SettingsScreen() {
           thumbColor={perfOverlay ? theme.colors.text : theme.colors.textMuted}
         />
       </View>
+      {/* 1.103 : séquence identique à chaque exécution — c'est ce qui rend deux mesures
+          comparables entre deux versions. */}
+      <TouchableOpacity
+        style={styles.row}
+        disabled={recording}
+        onPress={async () => {
+          const souci = await lancerStressTest();
+          if (souci) setInfoModal({ title: 'Stress test', message: souci });
+        }}
+      >
+        <Text style={[styles.rowLabel, recording && { color: theme.colors.textFaint }]}>
+          Lancer le stress test
+        </Text>
+        <Text style={styles.rowValue}>{recording ? 'en cours…' : '~13 s'}</Text>
+      </TouchableOpacity>
       <TouchableOpacity style={styles.row} onPress={sortirLogs}>
         <Text style={styles.rowLabel}>Copier les logs</Text>
         <Text style={styles.rowValue}>{recording ? 'enregistrement en cours' : 'presse-papier'}</Text>

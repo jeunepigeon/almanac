@@ -39,7 +39,6 @@ export default function LogConsumptionModal({
   visible, mode = 'create', substance, initial, prefilledDate,
   onSubmit, onClose,
 }) {
-  compter('LogConsumptionModal');
   useEffect(() => { marquer(`wizard prise : ${visible ? 'ouverture' : 'fermeture'}`); }, [visible]);
   const [date, setDate] = useState(new Date());
   const [dosage, setDosage] = useState('');
@@ -137,6 +136,7 @@ export default function LogConsumptionModal({
   // 1.101 : fermée, la modale ne construit rien. Tous les hooks sont au-dessus, l'ordre est
   // donc préservé ; animationType vaut "none", il n'y a aucune animation de sortie à perdre.
   if (!visible) return null;
+  compter('LogConsumptionModal');
 
   return (
     <Modal visible={visible} transparent animationType="none" onRequestClose={onClose}>

@@ -32,7 +32,7 @@ import { useGelPage } from '../utils/gel';
 const TAB_IDS = ['calendar', 'history', 'kinetics', 'stats'];
 const TAB_LABELS = ['Calendrier', 'Recherche', 'Cinétiques', 'Stats'];
 
-export function useGlobalPages({ activeTab, goTab, visited = {}, pos }) {
+export function useGlobalPages({ activeTab, goTab, visited = {}, pos, gele = false }) {
   compter('hook global');
   const navigation = useNavigation();
   const substances = useStore((s) => s.substances);
@@ -128,7 +128,7 @@ export function useGlobalPages({ activeTab, goTab, visited = {}, pos }) {
       setDayDetail({ dayKey, dayTimestamp });
     }
   }, []);
-  const calendar = useGelPage(activeTab === 'calendar', () => (
+  const calendar = useGelPage(activeTab === 'calendar' && !gele, () => (
     <View style={{ flex: 1 }}>
       <ScrollableCalendar
         ou="global"
@@ -157,7 +157,7 @@ export function useGlobalPages({ activeTab, goTab, visited = {}, pos }) {
     goTab('calendar');
     setTimeout(() => calApi.current?.jumpToDay(formatDayKey(ts), ts, teinte), 260);
   };
-  const history = useGelPage(activeTab === 'history', () => (visited.history ? (
+  const history = useGelPage(activeTab === 'history' && !gele, () => (visited.history ? (
     <GlobalHistoryView
       consumptions={allConsumptions}
       substancesById={substancesById}
@@ -170,7 +170,7 @@ export function useGlobalPages({ activeTab, goTab, visited = {}, pos }) {
     />
   ) : null), [visited.history, allConsumptions, substancesById]);
 
-  const stats = useGelPage(activeTab === 'stats', () => (visited.stats ? (
+  const stats = useGelPage(activeTab === 'stats' && !gele, () => (visited.stats ? (
     <View style={{ flex: 1 }}>
       <StatsView
         mode="global"
@@ -182,7 +182,7 @@ export function useGlobalPages({ activeTab, goTab, visited = {}, pos }) {
   ) : null), [visited.stats, consumptionsBySubstance, substancesById, navigation]);
 
   // 1.64 : 4e page — toutes les substances sur le même axe
-  const kinetics = useGelPage(activeTab === 'kinetics', () => (visited.kinetics ? (
+  const kinetics = useGelPage(activeTab === 'kinetics' && !gele, () => (visited.kinetics ? (
     <KineticsPage
       mode="global"
       onOuvrirSubstance={(id) => useStore.getState().openSubstance(id, { tab: 'kinetics' })}
