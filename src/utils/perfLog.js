@@ -9,8 +9,6 @@
 // Pendant l'enregistrement on capture les images par seconde, la pire image de chaque
 // fenêtre, et tout ce qui passe par console.log / warn / error. Arrêt automatique à 60 s.
 import { setJSON, getJSON } from './prefs';
-// 1.99 : la version dans l'en-tête. Sans elle, impossible de savoir quel code a produit
-// un enregistrement — j'ai tiré des conclusions de logs dont j'ignorais la provenance.
 import { JS_VERSION } from '../version';
 
 const DUREE_MAX_MS = 60_000;
@@ -74,14 +72,27 @@ export async function chronoAsync(nom, fn, seuilMs = 8) {
 export function mesurerRendu(nom, seuilMs = 16) {
   if (!enCours) return;
   const t = Date.now();
+  // 1.97 : photo des compteurs avant, photo après. La différence dit exactement quels
+  // composants se sont redessinés pendant ce laps, et combien de fois — au lieu d'un total
+  // de session où les écritures et le défilement du calendrier sont mélangés.
+  const avant = new Map(compteurs);
   requestAnimationFrame(() => {
     const d = Date.now() - t;
-    if (enCours && d >= seuilMs) { try { pousser(`${horodatage()}  RENDU    ${nom} : ${d} ms`); } catch { /* vide */ } }
+    if (!enCours || d < seuilMs) return;
+    const diff = [];
+    for (const [cle, n] of compteurs) {
+      const delta = n - (avant.get(cle) || 0);
+      if (delta > 0) diff.push(`${cle}×${delta}`);
+    }
+    try {
+      pousser(`${horodatage()}  RENDU    ${nom} : ${d} ms`);
+      if (diff.length) pousser(`${horodatage()}           pendant : ${diff.join('  ')}`);
+    } catch { /* vide */ }
   });
 }
 
-// Compte les rendus d'un composant. Répond à une question qu'aucun chronomètre ne tranche :
-// qu'est-ce qui se redessine, et combien de fois.
+// Compte les rendus d'un composant. Supprimée par accident en 1.97 lors d'un remplacement
+// de bloc trop large : une douzaine de composants l'appellent, l'app rendait un écran gris.
 export function compter(nom) {
   if (!enCours) return;
   try { compteurs.set(nom, (compteurs.get(nom) || 0) + 1); } catch { /* vide */ }
