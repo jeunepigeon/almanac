@@ -190,9 +190,28 @@ export function arreter(raison = 'arrêt manuel') {
     if (raf) { cancelAnimationFrame(raf); raf = null; }
     if (horloge) { clearInterval(horloge); horloge = null; }
     if (arretAuto) { clearTimeout(arretAuto); arretAuto = null; }
-    setJSON(CLE, lignes.join('\n'));
+    const txt = lignes.join('\n');
+    setJSON(CLE, txt);
+    copier(txt);
   } catch { /* vide */ }
   prevenir();
+}
+
+// 1.95 : à la fin d'un enregistrement, manuel ou automatique, le texte part directement dans
+// le presse-papier et Android affiche un petit message éphémère. Pas de modale : on vient de
+// mesurer des à-coups, ce n'est pas le moment d'en provoquer un.
+// Les deux modules natifs sont chargés à l'usage et sous try : celui du presse-papier lève une
+// exception s'il n'est pas lié dans l'APK, et ça ne doit jamais faire tomber l'app.
+function copier(txt) {
+  try {
+    // eslint-disable-next-line global-require
+    const RN = require('react-native');
+    RN.Clipboard.setString(txt);
+    const n = txt.split('\n').length;
+    if (RN.Platform.OS === 'android' && RN.ToastAndroid) {
+      RN.ToastAndroid.show(`${n} lignes copiées`, RN.ToastAndroid.SHORT);
+    }
+  } catch { /* le presse-papier reste accessible depuis Paramètres › Debug */ }
 }
 
 export async function texteEnregistre() {

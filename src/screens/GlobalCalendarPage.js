@@ -1,4 +1,4 @@
-import { useEffect, useState, useMemo, useRef } from 'react';
+import { useEffect, useState, useMemo, useRef, useCallback } from 'react';
 import {
   View, Text, StyleSheet, TouchableOpacity,
 } from 'react-native';
@@ -117,6 +117,17 @@ export function useGlobalPages({ activeTab, goTab, visited = {}, pos }) {
   );
 
   // 1.51 : pages mémorisées → pas redessinées quand l'écran principal change (onglet, substance…)
+  // 1.95 : identité stable — byDay est lu au moment du tap, pas capturé dans la fonction
+  const byDayRef = useRef(byDay);
+  byDayRef.current = byDay;
+  const ouvrirJour = useCallback((dayKey, dayTimestamp) => {
+    if (!byDayRef.current[dayKey]) {
+      setPickerForDay(dayTimestamp);
+      setPickerOpen(true);
+    } else {
+      setDayDetail({ dayKey, dayTimestamp });
+    }
+  }, []);
   const calendar = useGelPage(activeTab === 'calendar', () => (
     <View style={{ flex: 1 }}>
       <ScrollableCalendar
@@ -124,14 +135,7 @@ export function useGlobalPages({ activeTab, goTab, visited = {}, pos }) {
         markersByDay={markersByDay}
         showSoberFill={true}
         showJumpButtons={true}
-        onDayPress={(dayKey, dayTimestamp) => {
-          if (!byDay[dayKey]) {
-            setPickerForDay(dayTimestamp);
-            setPickerOpen(true);
-          } else {
-            setDayDetail({ dayKey, dayTimestamp });
-          }
-        }}
+        onDayPress={ouvrirJour}
       />
       <TouchableOpacity
         style={styles.fab}
@@ -144,7 +148,7 @@ export function useGlobalPages({ activeTab, goTab, visited = {}, pos }) {
         <Ionicons name="add" size={26} color={theme.colors.background} />
       </TouchableOpacity>
     </View>
-  ), [markersByDay, byDay]);
+  ), [markersByDay]);
 
   // 1.72 : la ligne renvoie au calendrier global sur ce jour, qui flashe
   const allerAuJour = (ts, teinte = null) => {

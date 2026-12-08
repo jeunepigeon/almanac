@@ -4,7 +4,7 @@
 
 Tout reste **sur le téléphone** (SQLite local). Pas de compte, pas de serveur, pas de tracking. Les seules données qui sortent de l'appareil sont les exports que tu crées toi-même, chiffrés par un code PIN.
 
-**Version actuelle : 1.31** (code ; APK 1.30) · Android · build APK via EAS · développement démarré le 26 avril 2026.
+**Version actuelle : 1.95** (code ; APK 1.39) · Android · build APK via EAS · développement démarré le 26 avril 2026.
 
 ---
 
@@ -18,16 +18,33 @@ Tout reste **sur le téléphone** (SQLite local). Pas de compte, pas de serveur,
 - Supprimer une substance crée d'abord une sauvegarde automatique, ce qui la rend récupérable.
 
 ### Prises
-- Ajout depuis le bouton **+** : date et heure, dosage (optionnel) et commentaire (optionnel).
-- Modification et suppression depuis le calendrier ou la recherche.
+- Le **+** rond ouvre « Logger une prise » : dernières substances en tête, une touche pour enregistrer.
+- Fenêtre de prise : quand, dosage (derniers dosages proposés en pastilles), commentaire, et **cinétique** (la favorite de la substance est pré-remplie, « (aucune) » reste possible).
+- **Une seule ligne de prise dans toute l'app** — recherche et cinétiques, substance et global : point de couleur, heure, nom (au global), voie, dosage, puis le compteur ou la date, et le crayon et la poubelle.
+- Modification et suppression depuis n'importe quelle liste, sans passer par la carte du jour. La confirmation de suppression rappelle la substance, la date et l'heure.
+- **Navigation croisée** : une prise de la recherche renvoie au calendrier sur son jour, qui flashe à la couleur de la substance ; une prise de la cinétique globale ouvre sa substance sur l'onglet Cinétique ; une ligne de la carte du jour mène à la substance.
 
 ### Vue par substance et vue Global
-- Trois onglets : **Calendrier**, **Recherche** (historique filtrable) et **Stats**.
+- Quatre onglets : **Calendrier**, **Recherche** (historique filtrable), **Cinétique** et **Stats**.
 - **Calendrier défilant** qui s'ouvre sur le mois en cours et commence à la première prise. Il propose un menu déroulant des mois, des chevrons mois par mois, un retour au présent, et des chevrons « prise précédente / suivante » avec surbrillance de la case.
 - **Stats** sur des fenêtres glissantes (30 j, 90 j, 180 j, 365 j, Tout ou période perso) :
   - total, jours avec / sans, pause en cours, plus longue pause, plus longue série, intervalle moyen, prises par semaine ;
   - courbe d’activité dans le temps (prises ou dosage), statistiques de dosage, répartition par heure de la journée et par jour de la semaine, camembert ;
   - en vue Global : plusieurs courbes (une par substance cochée) et jours sobres consécutifs.
+
+### Cinétiques
+- Une courbe par prise : **début**, **montée**, **plateau**, **descente**, puis décroissance selon la **demi-vie**. Fenêtres de 3 h, 6 h, 12 h, 24 h, 48 h et 7 jours.
+- **114 cinétiques** fournies pour **75 substances**, par voie d'administration (orale, intraveineuse, intramusculaire, intranasale, fumée, vapeur, sublinguale, buccale, rectale, inhalée, ingérée). Une substance peut en recevoir plusieurs ; la première associée devient la **favorite**, pré-remplie à chaque prise.
+- **Cinétiques personnalisées** : duplication, réglage des durées au doigt ou au chiffre, renommage. Incluses dans les sauvegardes et les exports.
+- **Redoser ne double pas la courbe, ça la prolonge.** Une dose prise alors qu'il reste quelque chose compte moins — c'est la saturation. Un facteur de distribution propre à chaque cinétique fait descendre les benzodiazépines comme elles descendent réellement, sans palier artificiel.
+- Le plateau ne touche jamais le haut du cadre : à cette hauteur il se lirait comme une saturation, alors qu'il représente simplement une prise.
+- **Au global, une courbe par substance**, superposées, chacune à sa couleur. Additionner les niveaux de deux molécules en un seul nombre n'aurait aucun sens.
+- Une prise sans cinétique choisie n'est pas tracée : aucune courbe ne lui est attribuée d'office.
+- **Recherche par surnom** : xan, dhc, 2cb, kéta, proto, speed et environ deux cents autres.
+- Un **i** rappelle que ces courbes représentent la cinétique et non l'effet ressenti, et qu'elles ne prédisent en rien si une prise est sans risque. Sources : PsychonautWiki, TripSit, littérature pharmacologique.
+
+### Partage
+- Image partageable : substances et bandeaux à cocher, aperçu réorganisable, une ou deux colonnes par section.
 
 ### Sauvegardes, export et import
 - **Gestionnaire de sauvegardes** interne (snapshots), à restaurer ou fusionner avec les données actuelles.
@@ -47,6 +64,10 @@ Tout reste **sur le téléphone** (SQLite local). Pas de compte, pas de serveur,
 
 ### Verrouillage (option)
 - Désactivé par défaut. Demande l'empreinte ou le code **du téléphone** à l'ouverture, puis après 5 min hors de l'app.
+
+### Débogage (Paramètres › Debug)
+- **Compteur de performance** : images par seconde du fil JavaScript et courbe des 30 dernières secondes, posé en haut à gauche.
+- **Enregistreur de session** : jusqu'à 60 s de capture — images par seconde, pire image de chaque fenêtre, repères d'action (onglets, glissements, wizards, écritures) et compteurs de rendus par composant. Rien ne tourne tant qu'on n'a pas appuyé. À l'arrêt, le texte part dans le presse-papier.
 
 ### Divers
 - Retours haptiques sur toute l'app.
@@ -105,12 +126,21 @@ src/
 ├── screens/
 │   ├── MainScreen.js           # Pager Substances / Global
 │   ├── SubstancesPage.js       # Liste, bandeau « Sobre de tout », réorganisation
-│   ├── GlobalCalendarPage.js   # Global : Calendrier / Recherche / Stats
-│   ├── SubstanceScreen.js      # Substance : Calendrier / Recherche / Stats
+│   ├── GlobalCalendarPage.js   # Global : Calendrier / Recherche / Cinétiques / Stats
+│   ├── SubstanceScreen.js      # Substance : Calendrier / Recherche / Cinétique / Stats
+│   ├── SubstanceOverlay.js     # Arrivée latérale d'une substance
 │   ├── SettingsScreen.js       # Paramètres, sauvegardes, export / import
 │   └── DonationsScreen.js      # Paliers de soutien
 ├── components/
 │   ├── ScrollableCalendar.js   # Calendrier défilant + navigation entre prises
+│   ├── KineticsPage.js         # Onglet Cinétique (substance et global)
+│   ├── KineticChart.js         # Tracé SVG, une courbe par substance au global
+│   ├── KineticsManager.js      # Cinétiques d'une substance + base de 114
+│   ├── KineticEditor.js        # Création / réglage d'une cinétique
+│   ├── MyKineticsModal.js      # « Mes cinétiques » dans les réglages
+│   ├── SourcesModal.js         # Le « i » des cinétiques
+│   ├── PriseRow.js             # LA ligne de prise, commune à toute l'app
+│   ├── PerfOverlay.js          # Compteur de performance (debug)
 │   ├── StatsView.js, Charts.js # Stats et graphiques SVG
 │   ├── GlobalHistoryView.js    # Recherche au global
 │   ├── LiveCounter.js          # Compteurs « sobre depuis »
@@ -126,6 +156,10 @@ src/
 │   ├── LogConsumptionModal.js, DayDetailModal.js
 │   └── ActionSheet.js, ConfirmModal.js, InfoModal.js, ResultModal.js, …
 ├── utils/
+│   ├── kinetics.js             # Moteur : courbe, saturation, séries
+│   ├── perfLog.js              # Enregistreur de session (debug)
+│   ├── gel.js                  # Gel des pages hors écran
+│   ├── stables.js              # Identités stables entre deux rendus
 │   ├── exportImport.js         # Format .almanac + chiffrement
 │   ├── fusion.js               # Fusion import / restauration
 │   ├── snapshots.js            # Sauvegardes internes
@@ -135,6 +169,7 @@ src/
 │   ├── haptics.js, useKeyboard.js, modalPosition.js, keepAwake.js
 │   └── useBilling.js           # Dons (expo-iap)
 ├── store/index.js              # Store Zustand
+├── data/kinetics.js            # Les 114 cinétiques et leurs alias (généré)
 ├── db/index.js                 # SQLite : schéma, migrations, requêtes
 ├── icons.js                    # Les 40 icônes disponibles
 └── theme.js                    # Palette, espacements, typo
@@ -143,6 +178,28 @@ src/
 ---
 
 ## Historique
+
+### 1.80 à 1.95 — outillage et optimisation
+- **Compteur de performance** et **enregistreur de session** dans Debug (voir plus haut), ajoutés pour mesurer au lieu de supposer.
+- Ce qu'ils ont trouvé, dans l'ordre : les séries des courbes étaient recalculées à chaque rendu parce que l'heure courante servait d'ingrédient de mémoïsation ; la grille du calendrier se reconstruisait pour un flash survenu sur un autre mois ; les journées sans prise recevaient un tableau vide neuf à chaque fois ; les trois pages restantes d'un écran étaient construites dans la même image ; la liste de la recherche globale n'avait aucun réglage de fenêtrage ; les huit pages montées se redessinaient à chaque écriture, dont sept invisibles ; et surtout **chaque case du calendrier recevait une fonction neuve**, ce qui annulait son mémo — 4128 rendus de case en trente secondes.
+- Corrigés : identités stabilisées (fonctions, tableaux, objets), pages hors écran gelées, montage échelonné, fenêtrage des listes, cadence des compteurs alignée sur ce qu'ils affichent.
+- 76 blocs de styles morts supprimés dans 14 fichiers.
+- 1.82 a planté au lancement et il a fallu republier 1.80 pour s'en sortir. La cause exacte n'a jamais été identifiée ; la télémétrie a été réintroduite morceau par morceau à partir d'une base saine.
+
+### 1.64 à 1.79 — les cinétiques
+- **Nouvel onglet Cinétique**, dans une substance et au global (voir plus haut).
+- Le modèle a été refait trois fois : palier artificiel supprimé, facteur de distribution pour les benzodiazépines, loi de saturation pour le redosage, amplitude indépendante du dosage.
+- Base de 114 cinétiques pour 75 substances, avec environ deux cents alias de recherche.
+- **Une seule ligne de prise** pour la recherche et les cinétiques, substance et global, avec crayon et poubelle ; suppression directe ; navigation croisée entre listes, calendrier et substances.
+- Ordre des onglets : calendrier, recherche, cinétique, stats.
+
+### 1.62 et 1.63
+- **Partage refait** : substances et bandeaux à cocher, aperçu réorganisable, une ou deux colonnes.
+- Le **+** rond ouvre « Logger une prise » ; nouvelle fenêtre de prise ; nouvelle substance depuis le + des bandeaux.
+- Stats : camembert par substances ou par catégories. Recherche : nombre de jours et de prises.
+- Verrou au-dessus de tout, captures d'écran bloquées pendant le verrouillage.
+
+*Les versions 1.32 à 1.61 ne figurent pas ici : le dépôt ne remonte qu'à 1.62 et leurs notes n'ont été conservées nulle part.*
 
 ### 1.31 — mise à jour sans build
 - **Stock central des prises** : lues une fois au démarrage puis tenues à jour en mémoire ; Global ne relit plus toute la base (avant : 3 fois au démarrage, à chaque changement et à chaque retour, même invisible) ; index par jour (tap sur un jour immédiat) ; écran d'une substance sans lecture en base.

@@ -1,4 +1,4 @@
-import { useEffect, useState, useMemo, useRef } from 'react';
+import { useEffect, useState, useMemo, useRef, useCallback } from 'react';
 import {
   View, Text, StyleSheet, FlatList, TouchableOpacity, Pressable, ScrollView, Animated, useWindowDimensions,
 } from 'react-native';
@@ -158,13 +158,15 @@ export function useSubstancePages({ sub, activeTab, goTab, visited = {}, onBack,
 
   // 1.51 : pages mémorisées (pas redessinées à chaque changement de l'écran principal)
   const subColor = substance?.color;
+  // 1.95 : identité stable, sinon chaque case du calendrier reçoit une fonction neuve
+  const ouvrirJour = useCallback((dayKey, dayTimestamp) => setDayDetail({ dayKey, dayTimestamp }), []);
   const calendar = useGelPage(activeTab === 'calendar', () => (substance ? (
     <ScrollableCalendar
       markersByDay={markersByDay}
       showSoberFill={true}
       showJumpButtons={true}
       substanceColor={subColor}
-      onDayPress={(dayKey, dayTimestamp) => setDayDetail({ dayKey, dayTimestamp })}
+      onDayPress={ouvrirJour}
       onPlaced={onCalendarPlaced}
       apiRef={calApi}
     />

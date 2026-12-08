@@ -122,7 +122,7 @@ function MarkersGrid({ markers }) {
 
 const SANS_MARQUEUR = [];   // 1.79 : identité stable, sinon le memo de DayCell ne sert à rien
 
-const DayCell = memo(function DayCell({ date, markers, isToday, isFuture, isSober, onPress, flashColor, flashNonce }) {
+const DayCell = memo(function DayCell({ date, markers, isToday, isFuture, isSober, onDayPress, cleJour, horodatage, flashColor, flashNonce }) {
   compter('DayCell');
   const flash = useRef(new Animated.Value(0)).current;
   // Couleur du flash gardée localement : l'overlay reste monté jusqu'à la FIN du fondu
@@ -145,7 +145,7 @@ const DayCell = memo(function DayCell({ date, markers, isToday, isFuture, isSobe
   return (
     <TouchableOpacity
       style={[styles.dayCell, isToday && styles.dayCellToday]}
-      onPress={isFuture ? undefined : onPress}
+      onPress={isFuture || !onDayPress ? undefined : () => onDayPress(cleJour, horodatage)}
       disabled={isFuture}
       activeOpacity={0.6}
     >
@@ -215,7 +215,9 @@ const MonthGrid = memo(function MonthGrid({ year, month, markersByDay, onDayPres
             isSober={c.isSober}
             flashColor={flashKey && c.key === flashKey ? flashColor : null}
             flashNonce={flashKey && c.key === flashKey ? flashNonce : null}
-            onPress={c.date ? () => onDayPress?.(c.key, c.timestamp) : undefined}
+            onDayPress={c.date ? onDayPress : undefined}
+            cleJour={c.key}
+            horodatage={c.timestamp}
           />
         ))}
       </View>

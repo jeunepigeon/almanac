@@ -10,11 +10,17 @@
 // gardent leur référence, leurs cases bâillent et ne se redessinent pas.
 export function stabiliserMap(neuf, ancien) {
   if (!ancien) return neuf;
+  const clesN = Object.keys(neuf);
   const out = {};
-  for (const cle of Object.keys(neuf)) {
+  let identique = clesN.length === Object.keys(ancien).length;
+  for (const cle of clesN) {
     const a = ancien[cle];
     const n = neuf[cle];
-    out[cle] = (a && a.length === n.length && a.every((v, i) => v === n[i])) ? a : n;
+    const pareil = a && a.length === n.length && a.every((v, i) => v === n[i]);
+    out[cle] = pareil ? a : n;
+    if (!pareil) identique = false;
   }
-  return out;
+  // 1.95 : si rien n'a changé, on rend l'ANCIEN objet. Sinon son identité neuve suffisait à
+  // faire changer la fonction de rendu de la liste, donc à redessiner tous les mois montés.
+  return identique ? ancien : out;
 }
