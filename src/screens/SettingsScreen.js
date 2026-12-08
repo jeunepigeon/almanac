@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import {
-  View, Text, StyleSheet, ScrollView, TouchableOpacity, Pressable, Switch, Linking, Animated, Easing, useWindowDimensions,
+  View, Text, StyleSheet, ScrollView, TouchableOpacity, Pressable, Switch, Linking, Animated, Easing, useWindowDimensions, ActivityIndicator,
   Share,
 } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
@@ -535,7 +535,14 @@ export default function SettingsScreen() {
         <Text style={[styles.rowLabel, recording && { color: theme.colors.textFaint }]}>
           Lancer le stress test
         </Text>
-        <Text style={styles.rowValue}>{recording ? 'en cours…' : '~13 s'}</Text>
+        {recording ? (
+          <View style={styles.perfEnCours}>
+            <ActivityIndicator size="small" color={theme.colors.danger} />
+            <Text style={[styles.rowValue, { color: theme.colors.danger }]}>en cours…</Text>
+          </View>
+        ) : (
+          <Text style={styles.rowValue}>~15 s</Text>
+        )}
       </TouchableOpacity>
       <TouchableOpacity style={styles.row} onPress={sortirLogs}>
         <Text style={styles.rowLabel}>Copier les logs</Text>
@@ -942,6 +949,7 @@ export default function SettingsScreen() {
 }
 
 const styles = StyleSheet.create({
+  perfEnCours: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   topBar: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: theme.spacing.md, gap: theme.spacing.md, backgroundColor: theme.colors.background },
   topBtn: { padding: 4, height: 56, justifyContent: 'center' },
   topTitle: { flex: 1, color: theme.colors.text, fontSize: 20, fontWeight: '300', letterSpacing: 1 },

@@ -20,6 +20,7 @@ export async function lancerStressTest() {
   const sub = st.substances?.[0];
   if (!sub) return 'aucune substance pour jouer le test';
 
+  useStore.getState().setStressEnCours(true);
   demarrer();
   try {
     marquer('STRESS : début de la séquence');
@@ -62,5 +63,6 @@ export async function lancerStressTest() {
   }
   await pause(500);
   arreter('fin du stress test');
+  useStore.getState().setStressEnCours(false);
   return null;
 }

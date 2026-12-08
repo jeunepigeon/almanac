@@ -139,6 +139,10 @@ export const useStore = create((set, get) => ({
   reorderMode: false,
   setReorderMode: (on) => set({ reorderMode: !!on }),
   // 1.80 : compteur de performance (Paramètres › Debug)
+  // 1.104 : vrai pendant le stress test — l'app se pilote toute seule, les touches de
+  // l'utilisateur viendraient fausser la mesure
+  stressEnCours: false,
+  setStressEnCours: (on) => set({ stressEnCours: !!on }),
   perfOverlay: false,
   setPerfOverlay: (on) => { set({ perfOverlay: !!on }); setJSON(PERF_OVERLAY_KEY, !!on); },
   // 1.50 : « Terminé » de la barre (posée dans l'en-tête principal) → la liste enregistre et sort
