@@ -12,6 +12,7 @@ import Svg, { Path, Line, Circle } from 'react-native-svg';
 import { theme } from '../theme';
 import { valeur, dureeTotale } from '../utils/kinetics';
 import haptics from '../utils/haptics';
+import { marquer } from '../utils/perfLog';
 
 const { width: SCREEN_W } = Dimensions.get('window');
 const GRAPH_W = Math.min(SCREEN_W - 72, 330);
@@ -40,6 +41,7 @@ export function dureeTxt(min) {
 export default function KineticEditor({
   visible, initial, titre = 'Modifier la cinétique', onConfirm, onCancel,
 }) {
+  useEffect(() => { marquer(`éditeur de cinétique : ${visible ? 'ouverture' : 'fermeture'}`); }, [visible]);
   const [k, setK] = useState(() => ({ d: 20, m: 30, p: 180, s: 90, hl: 3, elim: 'exp', ...initial }));
   const [nom, setNom] = useState(initial?.name || '');
   const [manque, setManque] = useState(false);

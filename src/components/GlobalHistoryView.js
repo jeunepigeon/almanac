@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useCallback, memo } from 'react';
 import {
   View, Text, StyleSheet, FlatList,
   TouchableOpacity,
@@ -12,12 +12,53 @@ import { formatDateTime } from '../utils/dates';
 import { useStore } from '../store';
 import { resolveKinetic } from '../utils/kinetics';
 import { ROUTE_LABELS } from '../data/kinetics';
+import { marquer } from '../utils/perfLog';
+
+// 1.89 : le bloc d'un jour devient un composant mémoïsé. Il était recréé en ligne dans
+// renderItem, donc React le reconstruisait entièrement à chaque rendu de la liste.
+const JourBloc = memo(function JourBloc({ item, substancesById, voieDe, onTap, onEdit, onDelete }) {
+  return (
+    <View>
+      <Text style={styles.dayHeader}>{formatDateLong(item.dayTs)}</Text>
+      {item.items.map((c) => {
+        const sid = c.substanceId ?? c.substance_id;
+        const sub = substancesById?.[sid];
+        return (
+          <PriseRow
+            key={c.id}
+            timestamp={c.timestamp}
+            color={sub?.color}
+            nom={sub?.name || '—'}
+            voie={voieDe(c)}
+            dosage={c.dosage}
+            notes={c.notes}
+            droite="compteur"
+            onPress={() => onTap?.(c)}
+            onEdit={() => onEdit?.(c)}
+            onDelete={() => onDelete?.(c, sub)}
+          />
+        );
+      })}
+    </View>
+  );
+});
 
 export default function GlobalHistoryView({
   consumptions, substancesById, onTapConsumption, onEditConsumption, onDeleteConsumption,
 }) {
   const [selectedSet, setSelectedSet] = useState(null);
   const [aSupprimer, setASupprimer] = useState(null);
+  // identités stables : sans ça, renderItem change à chaque rendu et la liste refait tout
+  const rendreJour = useCallback(({ item }) => (
+    <JourBloc
+      item={item}
+      substancesById={substancesById}
+      voieDe={voieDe}
+      onTap={onTapConsumption}
+      onEdit={onEditConsumption}
+      onDelete={(c, sub) => setASupprimer({ c, sub })}
+    />
+  ), [substancesById, onTapConsumption, onEditConsumption]); // eslint-disable-line
   const customKinetics = useStore((s) => s.customKinetics);
   // 1.72 : la voie est désormais affichée dans les listes — c'est elle qui détermine la courbe
   // 1.73 : pas de repli sur la favorite — une prise d'avant les cinétiques affichait une voie
@@ -156,30 +197,17 @@ export default function GlobalHistoryView({
             <Text style={styles.placeholderText}>Aucune conso correspondante</Text>
           </View>
         )}
-        renderItem={({ item }) => (
-            <View>
-              <Text style={styles.dayHeader}>{formatDateLong(item.dayTs)}</Text>
-              {item.items.map((c) => {
-                const sid = c.substanceId ?? c.substance_id;
-                const sub = substancesById?.[sid];
-                return (
-                  <PriseRow
-                    key={c.id}
-                    timestamp={c.timestamp}
-                    color={sub?.color}
-                    nom={sub?.name || '—'}
-                    voie={voieDe(c)}
-                    dosage={c.dosage}
-                    notes={c.notes}
-                    droite="compteur"
-                    onPress={() => onTapConsumption?.(c)}
-                    onEdit={() => onEditConsumption?.(c)}
-                    onDelete={() => setASupprimer({ c, sub })}
-                  />
-                );
-              })}
-            </View>
-          )}
+        renderItem={rendreJour}
+        // 1.89 : la liste n'avait AUCUN réglage de fenêtrage, donc les valeurs par défaut de
+        // React Native s'appliquaient — windowSize 21, soit vingt et un écrans de contenu
+        // gardés montés. Avec 692 journées et plusieurs lignes chacune, c'est ce que RN
+        // signalait avec « large list that is slow to update ».
+        windowSize={7}
+        initialNumToRender={8}
+        maxToRenderPerBatch={6}
+        updateCellsBatchingPeriod={60}
+        onScrollBeginDrag={() => marquer('recherche globale : début de glissement')}
+        onMomentumScrollEnd={() => marquer('recherche globale : fin de glissement')}
         />
 
       <ConfirmModal

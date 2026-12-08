@@ -11,6 +11,7 @@ import BottomSheet from './BottomSheet';
 import ConfirmModal from './ConfirmModal';
 import haptics from '../utils/haptics';
 import { useStore } from '../store';
+import { marquer } from '../utils/perfLog';
 
 export default function DayDetailModal({
   visible,
@@ -25,6 +26,7 @@ export default function DayDetailModal({
   title: titleOverride = null, // 1.42 : ex. « Dernières 24 h »
   addLabel = 'Ajouter une consommation',
 }) {
+  useEffect(() => { marquer(`carte du jour : ${visible ? 'ouverture' : 'fermeture'}`); }, [visible]);
   const showAddBtn = !!onAddPress;
   const title = titleOverride || (dayTimestamp ? formatDateLong(dayTimestamp) : '');
   const [pendingDelete, setPendingDelete] = useState(null); // { item, sub }

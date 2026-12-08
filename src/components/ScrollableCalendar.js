@@ -15,6 +15,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { theme } from '../theme';
 import haptics from '../utils/haptics';
 import useToday from '../utils/useToday';
+import { marquer } from '../utils/perfLog';
 
 // Calendrier scrollable vertical inversé (v1.1.12).
 // - Mois courant EN BAS, on remonte vers le passé EN HAUT
@@ -440,6 +441,7 @@ export default function ScrollableCalendar({
 
   // Jump : déjà sur le bon mois → flash immédiat ; sinon scroll puis flash dès l'arrêt du scroll.
   const jumpToDay = (dayKey, dayTs, teinte = null) => {
+    marquer('calendrier : saut vers un jour');
     const d = new Date(dayTs);
     const idx = months.findIndex((m) => m.year === d.getFullYear() && m.month === d.getMonth());
     priseCursorRef.current = dayKey;
@@ -652,7 +654,8 @@ export default function ScrollableCalendar({
         style={!placed && { opacity: 0 }}
         onContentSizeChange={snapToPresent}
         onLayout={snapToPresent}
-        onScrollBeginDrag={() => { userTouchedRef.current = true; clearCursor(); }}
+        onScrollBeginDrag={() => { marquer('calendrier : début de glissement'); userTouchedRef.current = true; clearCursor(); }}
+        onMomentumScrollEnd={() => marquer('calendrier : fin de glissement')}
         onScroll={(e) => {
           onScrollEvent();
           const y = e.nativeEvent.contentOffset.y;

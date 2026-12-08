@@ -3,7 +3,7 @@
 // occupent le bas, plutôt que du vide. Un « i » discret en haut à droite pour l'avertissement.
 // Sans aucune cinétique associée : ni échelle ni liste, le message au milieu et le bouton en bas.
 // Sur Global, uniquement les courbes cumulées : les cinétiques s'ajoutent depuis une substance.
-import { useMemo, useState } from 'react';
+import { useMemo, useState, useEffect} from 'react';
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity } from 'react-native';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { theme } from '../theme';
@@ -17,6 +17,7 @@ import PriseRow from './PriseRow';
 import ConfirmModal from './ConfirmModal';
 import haptics from '../utils/haptics';
 import { formatDateTime } from '../utils/dates';
+import { marquer } from '../utils/perfLog';
 
 const H_MS = 3600000;
 
@@ -28,6 +29,7 @@ export default function KineticsPage({ mode = 'substance', substance = null, onO
   const consumptionsBySub = useStore((s) => s.consumptionsBySubstance);
 
   const [fenetreH, setFenetreH] = useState(24);
+  useEffect(() => { marquer(`cinétique : fenêtre ${fenetreH} h`); }, [fenetreH]);
   const [listeOpen, setListeOpen] = useState(false);
   const [sourcesOpen, setSourcesOpen] = useState(false);
   const [directBase, setDirectBase] = useState(false);

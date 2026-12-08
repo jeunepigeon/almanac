@@ -11,6 +11,7 @@ import { useStore } from '../store';
 import SubstancesPage from './SubstancesPage';
 import { useGlobalPages } from './GlobalCalendarPage';
 import SubstanceOverlay from './SubstanceOverlay';
+import { marquer } from '../utils/perfLog';
 
 // 1.49 : un seul défilement Liste · Calendrier · Recherche · Stats.
 // 1.50 : les 3 pages de droite montrent Global OU la substance ouverte (même code, mêmes gestes).
@@ -60,7 +61,7 @@ export default function MainScreen() {
   // 1.79 : une page à la fois. Avant, Recherche, Cinétiques et Stats étaient construites dans
   // le même setState, donc dans la même frame : un à-coup garanti une demi-seconde après l'arrivée.
   useEffect(() => {
-    const ajoute = (t) => setGVisited((v) => (v[t] ? v : { ...v, [t]: true }));
+    const ajoute = (t) => { marquer(`global : construction de ${t}`); setGVisited((v) => (v[t] ? v : { ...v, [t]: true })); };
     const ts = [
       setTimeout(() => ajoute('history'), 600),
       setTimeout(() => ajoute('kinetics'), 900),
@@ -251,6 +252,7 @@ export default function MainScreen() {
             onPageScroll={onPageScroll}
             onPageSelected={(e) => {
               const p = e.nativeEvent.position;
+              marquer(`global : onglet ${TABS[p] || p}`);
               pageRef.current = p;
               setPage(p);
               if (p >= 1) {
