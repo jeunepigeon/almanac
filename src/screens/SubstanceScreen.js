@@ -28,7 +28,7 @@ import KineticsPage from '../components/KineticsPage';
 import PriseRow from '../components/PriseRow';
 import { resolveKinetic } from '../utils/kinetics';
 import { ROUTE_LABELS } from '../data/kinetics';
-import { marquer, chrono } from '../utils/perfLog';
+import { marquer, chrono, compter } from '../utils/perfLog';
 import { stabiliserMap } from '../utils/stables';
 import { useGelPage } from '../utils/gel';
 
@@ -48,6 +48,7 @@ const TAB_IDS = ['calendar', 'history', 'kinetics', 'stats'];
 const TAB_LABELS = ['Calendrier', 'Recherche', 'Cinétique', 'Stats'];
 
 export function useSubstancePages({ sub, activeTab, goTab, visited = {}, onBack, pos, onCalendarPlaced = null }) {
+  compter('hook substance');
   const navigation = useNavigation();
   const substanceId = sub?.id ?? null;
   const focusDate = sub?.focusDate ?? null;

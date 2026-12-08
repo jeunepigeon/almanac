@@ -17,7 +17,7 @@ import ReorgBar from '../components/ReorgBar';
 import TopCounter from '../components/TopCounter';
 import AnimatedTabs from '../components/AnimatedTabs';
 import { formatDayKey } from '../utils/dates';
-import { marquer, chrono } from '../utils/perfLog';
+import { marquer, chrono, compter } from '../utils/perfLog';
 import { stabiliserMap } from '../utils/stables';
 import { useGelPage } from '../utils/gel';
 
@@ -33,6 +33,7 @@ const TAB_IDS = ['calendar', 'history', 'kinetics', 'stats'];
 const TAB_LABELS = ['Calendrier', 'Recherche', 'Cinétiques', 'Stats'];
 
 export function useGlobalPages({ activeTab, goTab, visited = {}, pos }) {
+  compter('hook global');
   const navigation = useNavigation();
   const substances = useStore((s) => s.substances);
   const archivedSubstances = useStore((s) => s.archivedSubstances);

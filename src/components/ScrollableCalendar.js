@@ -123,6 +123,7 @@ function MarkersGrid({ markers }) {
 const SANS_MARQUEUR = [];   // 1.79 : identité stable, sinon le memo de DayCell ne sert à rien
 
 const DayCell = memo(function DayCell({ date, markers, isToday, isFuture, isSober, onPress, flashColor, flashNonce }) {
+  compter('DayCell');
   const flash = useRef(new Animated.Value(0)).current;
   // Couleur du flash gardée localement : l'overlay reste monté jusqu'à la FIN du fondu
   // (avant : démonté par le parent en plein fondu → palier « opacité faible » puis disparition sèche).

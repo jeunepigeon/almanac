@@ -30,6 +30,7 @@ import BannerGrid, { gridHeight, effectiveCols, SPACER_HEIGHT } from '../compone
 import Languette from '../components/Languette';
 import { toastNotifOn, ensureNotifPermission } from '../utils/notifications';
 import haptics from '../utils/haptics';
+import { compter } from '../utils/perfLog';
 
 const ROW_HEIGHT = 68; // doit matcher le style de SubstanceRow (padding + content)
 let lastHandledNotifTick = 0;
@@ -81,6 +82,7 @@ function FAB({ onPress }) {
 }
 
 export default function SubstancesPage() {
+  compter('SubstancesPage');
   const navigation = useNavigation();
   const substances = useStore((s) => s.substances);
   const archivedSubstances = useStore((s) => s.archivedSubstances);

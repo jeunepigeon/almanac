@@ -5,6 +5,7 @@ import {
 } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { theme } from '../theme';
+import { compter } from '../utils/perfLog';
 
 const { height: SCREEN_H } = Dimensions.get('window');
 const MAX_HEIGHT = SCREEN_H * 0.85;
@@ -16,6 +17,7 @@ const MAX_HEIGHT = SCREEN_H * 0.85;
 // Props:
 //   visible, title, onClose, children
 export default function BottomSheet({ visible, title, onClose, children, keepTitleCase = false }) {
+  compter('BottomSheet');
   const translateY = useRef(new Animated.Value(SCREEN_H)).current;
   const dragY = useRef(0);
 
