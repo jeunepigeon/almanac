@@ -162,6 +162,10 @@ export function useSubstancePages({ sub, activeTab, goTab, visited = {}, onBack,
   const ouvrirJour = useCallback((dayKey, dayTimestamp) => setDayDetail({ dayKey, dayTimestamp }), []);
   const calendar = useGelPage(activeTab === 'calendar', () => (substance ? (
     <ScrollableCalendar
+      // 1.102 : remonté à chaque substance. Sans clé, l'instance était réutilisée d'une
+      // substance à l'autre : elle gardait sa position de défilement et son drapeau « calé »,
+      // donc le masquage prévu à l'ouverture ne jouait plus et le retour au présent se voyait.
+      key={substanceId}
       ou="substance"
       markersByDay={markersByDay}
       showSoberFill={true}
@@ -171,7 +175,7 @@ export function useSubstancePages({ sub, activeTab, goTab, visited = {}, onBack,
       onPlaced={onCalendarPlaced}
       apiRef={calApi}
     />
-  ) : null), [!!substance, markersByDay, subColor]);
+  ) : null), [!!substance, substanceId, markersByDay, subColor]);
   // 1.72 : la ligne renvoie au calendrier sur ce jour, qui flashe — plus de carte du jour
   const allerAuJour = (ts) => {
     marquer('recherche substance : tap sur une prise');
