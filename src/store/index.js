@@ -33,7 +33,6 @@ import * as Crypto from 'expo-crypto';
 import { getJSON, setJSON } from '../utils/prefs';
 import { canonKinetic, memeCinetique, resolveKinetic } from '../utils/kinetics';
 import { formatDayKey } from '../utils/dates';
-import { marquer } from '../utils/perfLog';
 
 // --- Stock central des prises (1.31) ---
 // Toutes les prises sont lues UNE fois (au chargement), puis tenues à jour en mémoire à chaque
@@ -748,14 +747,12 @@ export const useStore = create((set, get) => ({
   // Ajout / modification / suppression : la base, puis le stock central en mémoire (1.31).
   // Chaque substance a TOUJOURS sa liste complète (plus de liste partielle ni de compteur à « — »).
   createConsumption: async ({ substanceId, timestamp, dosage, notes, kineticId }) => {
-    marquer(`prise enregistrée (substance ${substanceId})`);
     const created = withDayKey(await dbCreateConsumption({ substanceId, timestamp, dosage, notes, kineticId }));
     set((state) => applyConsumptionChange(state, substanceId, (list) => [...list, created], (all) => [...all, created]));
     return created;
   },
 
   updateConsumption: async (id, substanceId, { timestamp, dosage, notes, kineticId }) => {
-    marquer(`prise modifiée (${id})`);
     await dbUpdateConsumption(id, { timestamp, dosage, notes, kineticId });
     const patch = (c) => (c.id === id ? withDayKey({ ...c, timestamp, dosage, notes, kineticId: kineticId ?? null }) : c);
     set((state) => applyConsumptionChange(state, substanceId, (list) => list.map(patch), (all) => all.map(patch)));
@@ -790,7 +787,6 @@ export const useStore = create((set, get) => ({
   },
 
   deleteConsumption: async (id, substanceId) => {
-    marquer(`prise supprimée (${id})`);
     await dbDeleteConsumption(id);
     set((state) => applyConsumptionChange(
       state, substanceId,

@@ -17,7 +17,6 @@ import ReorgBar from '../components/ReorgBar';
 import TopCounter from '../components/TopCounter';
 import AnimatedTabs from '../components/AnimatedTabs';
 import { formatDayKey } from '../utils/dates';
-import { marquer } from '../utils/perfLog';
 
 
 // 1.49 — Global en pages du défilement principal (Liste · Calendrier · Recherche · Stats · Cinétique),
@@ -142,7 +141,6 @@ export function useGlobalPages({ activeTab, goTab, visited = {}, pos }) {
 
   // 1.72 : la ligne renvoie au calendrier global sur ce jour, qui flashe
   const allerAuJour = (ts, teinte = null) => {
-    marquer('recherche → saut au jour du calendrier');
     goTab('calendar');
     setTimeout(() => calApi.current?.jumpToDay(formatDayKey(ts), ts, teinte), 260);
   };

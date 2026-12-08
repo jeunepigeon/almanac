@@ -11,7 +11,6 @@ import { useStore } from '../store';
 import SubstancesPage from './SubstancesPage';
 import { useGlobalPages } from './GlobalCalendarPage';
 import SubstanceOverlay from './SubstanceOverlay';
-import { marquer } from '../utils/perfLog';
 
 // 1.49 : un seul défilement Liste · Calendrier · Recherche · Stats.
 // 1.50 : les 3 pages de droite montrent Global OU la substance ouverte (même code, mêmes gestes).
@@ -106,7 +105,6 @@ export default function MainScreen() {
   const subRef = useRef(null);
   subRef.current = sub;
   const subRequest = useStore((s) => s.subRequest);
-  useEffect(() => { if (subRequest?.id) marquer(`ouverture substance ${subRequest.id}${subRequest.tab ? ` (onglet ${subRequest.tab})` : ''}`); }, [subRequest?.tick]); // eslint-disable-line
   useEffect(() => {
     if (!subRequest) return;
     const next = { ...subRequest };
@@ -253,7 +251,6 @@ export default function MainScreen() {
             onPageScroll={onPageScroll}
             onPageSelected={(e) => {
               const p = e.nativeEvent.position;
-              marquer(`global : onglet ${TABS[p] || p}`);
               pageRef.current = p;
               setPage(p);
               if (p >= 1) {

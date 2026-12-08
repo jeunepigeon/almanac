@@ -15,7 +15,6 @@ import { useFocusEffect } from '@react-navigation/native';
 import { theme } from '../theme';
 import { useStore } from '../store';
 import { useSubstancePages } from './SubstanceScreen';
-import { marquer } from '../utils/perfLog';
 
 const TABS = ['calendar', 'history', 'kinetics', 'stats'];
 const AnimatedPager = Reanimated.createAnimatedComponent(PagerView);
@@ -72,7 +71,7 @@ export default function SubstanceOverlay({ sub, headerH, tabsH0 = 96, onOpened, 
     setVisited(cible > 0 ? { calendar: true, [TABS[cible]]: true } : { calendar: true });
     // Recherche et Stats construites APRÈS l'arrivée (pas pendant le glissement)
     // 1.79 : échelonné, une page par frame plutôt que les trois d'un coup
-    const ajoute = (n) => { marquer(`substance : construction de ${n}`); setVisited((v) => (v[n] ? v : { ...v, [n]: true })); };
+    const ajoute = (n) => { setVisited((v) => (v[n] ? v : { ...v, [n]: true })); };
     const t = [
       setTimeout(() => ajoute('history'), 800),
       setTimeout(() => ajoute('kinetics'), 1100),
@@ -154,7 +153,6 @@ export default function SubstanceOverlay({ sub, headerH, tabsH0 = 96, onOpened, 
               onPageScroll={onPageScroll}
               onPageSelected={(e) => {
                 const p = e.nativeEvent.position;
-                marquer(`substance : onglet ${TABS[p] || p}`);
                 pageRef.current = p;
                 setPage(p);
                 const t = TABS[p];

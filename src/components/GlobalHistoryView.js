@@ -12,7 +12,6 @@ import { formatDateTime } from '../utils/dates';
 import { useStore } from '../store';
 import { resolveKinetic } from '../utils/kinetics';
 import { ROUTE_LABELS } from '../data/kinetics';
-import { marquer } from '../utils/perfLog';
 
 export default function GlobalHistoryView({
   consumptions, substancesById, onTapConsumption, onEditConsumption, onDeleteConsumption,
@@ -126,8 +125,6 @@ export default function GlobalHistoryView({
       {/* 1.74 : les pastilles de filtre défilent avec la liste au lieu de rester collées en
           haut — sur une longue liste elles mangeaient la place pour rien */}
       <FlatList keyboardShouldPersistTaps="handled"
-        onScrollBeginDrag={() => marquer('recherche globale : début de glissement')}
-        onMomentumScrollEnd={() => marquer('recherche globale : fin de glissement')}
         data={grouped}
         keyExtractor={(item) => String(item.dayTs)}
         contentContainerStyle={styles.listContent}

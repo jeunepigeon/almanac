@@ -28,7 +28,6 @@ import KineticsPage from '../components/KineticsPage';
 import PriseRow from '../components/PriseRow';
 import { resolveKinetic } from '../utils/kinetics';
 import { ROUTE_LABELS } from '../data/kinetics';
-import { marquer } from '../utils/perfLog';
 
 // 1.50 — Une substance = les mêmes 3 pages que Global (Calendrier · Recherche · Stats), placées par
 // MainScreen à droite de la liste, à la place de Global : même code de navigation, mêmes gestes
@@ -165,7 +164,6 @@ export function useSubstancePages({ sub, activeTab, goTab, visited = {}, onBack,
   ) : null), [!!substance, markersByDay, subColor]); // eslint-disable-line
   // 1.72 : la ligne renvoie au calendrier sur ce jour, qui flashe — plus de carte du jour
   const allerAuJour = (ts) => {
-    marquer('recherche substance → saut au jour du calendrier');
     goTab('calendar');
     setTimeout(() => calApi.current?.jumpToDay(dayKeyOf(ts), ts), 260);
   };

@@ -6,7 +6,6 @@ import { memo } from 'react';
 import { View, Text, Pressable, StyleSheet } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { theme } from '../theme';
-import { compter } from '../utils/perfLog';
 import { formatTime } from '../utils/dates';
 import LiveCounter from './LiveCounter';
 import haptics from '../utils/haptics';
@@ -29,7 +28,6 @@ function PriseRow({
   onEdit,
   onDelete,
 }) {
-  compter('PriseRow');
   return (
     <Pressable
       onPress={onPress}

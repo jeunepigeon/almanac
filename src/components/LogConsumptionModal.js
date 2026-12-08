@@ -22,7 +22,6 @@ import SubstanceIcon from './SubstanceIcon';
 import { formatDosage } from './SubstancePicker';
 import { resolveKinetic, canonKinetic } from '../utils/kinetics';
 import { ROUTE_LABELS } from '../data/kinetics';
-import { marquer } from '../utils/perfLog';
 
 const EMPTY = [];
 
@@ -39,7 +38,6 @@ export default function LogConsumptionModal({
   visible, mode = 'create', substance, initial, prefilledDate,
   onSubmit, onClose,
 }) {
-  useEffect(() => { marquer(`wizard prise : ${visible ? 'ouverture' : 'fermeture'}`); }, [visible]);
   const [date, setDate] = useState(new Date());
   const [dosage, setDosage] = useState('');
   const [notes, setNotes] = useState('');
