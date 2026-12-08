@@ -134,6 +134,10 @@ export default function LogConsumptionModal({
   const color = substance?.color || theme.colors.text;
   const currentNum = cleanedDosage === '' ? null : Number(cleanedDosage);
 
+  // 1.101 : fermée, la modale ne construit rien. Tous les hooks sont au-dessus, l'ordre est
+  // donc préservé ; animationType vaut "none", il n'y a aucune animation de sortie à perdre.
+  if (!visible) return null;
+
   return (
     <Modal visible={visible} transparent animationType="none" onRequestClose={onClose}>
       <Pressable style={styles.backdrop} onPress={onClose}>
