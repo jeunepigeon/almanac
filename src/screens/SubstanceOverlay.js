@@ -30,6 +30,9 @@ export default function SubstanceOverlay({ sub, headerH, tabsH0 = 96, onOpened, 
   const [page, setPage] = useState(0);
   const pageRef = useRef(0);
   const [visited, setVisited] = useState({ calendar: true });
+  // 1.106 : miroir lu par « ajoute » (les minuteries d'échelonnement) pour savoir ce qui est déjà bâti
+  const visitedRef = useRef(visited);
+  visitedRef.current = visited;
   // 1.56 : hauteur des onglets connue d'avance (mesurée sur Global) → le calendrier ne se décale plus
   const [tabsH, setTabsH] = useState(tabsH0);
   // 1.56 : pendant les déplacements, la page est dessinée comme une image (texture) → glisse d'un bloc
@@ -64,15 +67,39 @@ export default function SubstanceOverlay({ sub, headerH, tabsH0 = 96, onOpened, 
 
   // Arrivée (et nouvelle substance ouverte par-dessus : on revient sur Calendrier, sans animation)
   const openedOnce = useRef(false);
+  // 1.106 : identifiant de la substance déjà en place. openSubstance(id, { tab }) sur la substance
+  // DÉJÀ ouverte (une prise de la cinétique globale qui renvoie à sa substance) incrémentait tick,
+  // donc cet effet repartait de zéro : visited remis à { calendar, cible } puis les trois minuteries
+  // reconstruisaient Recherche, Cinétique et Stats, pages déjà bâties. La télémétrie du stress test
+  // 1.104 le montre : construction de history/kinetics/stats deux fois, à 800/1100/1400 ms de chaque
+  // ouverture, avec la cascade de saccades qui va avec. Même substance → on garde les pages.
+  const idPrec = useRef(null);
   useEffect(() => {
     if (!sub) return undefined;
     // 1.72 : openSubstance(id, { tab }) — arriver directement sur un onglet (ex. depuis la
     // cinétique globale, où une prise renvoie à la cinétique de sa substance)
     const cible = sub.tab && TABS.indexOf(sub.tab) > 0 ? TABS.indexOf(sub.tab) : 0;
-    setVisited(cible > 0 ? { calendar: true, [TABS[cible]]: true } : { calendar: true });
+    const memeSub = idPrec.current === sub.id;
+    idPrec.current = sub.id;
     // Recherche et Stats construites APRÈS l'arrivée (pas pendant le glissement)
     // 1.79 : échelonné, une page par frame plutôt que les trois d'un coup
-    const ajoute = (n) => { marquer(`substance : construction de ${n}`); setVisited((v) => (v[n] ? v : { ...v, [n]: true })); };
+    // 1.106 : la trace ne part que si la page est vraiment bâtie, sinon le log annonçait trois
+    // constructions à chaque ouverture même quand rien n'était reconstruit.
+    const ajoute = (n) => {
+      if (visitedRef.current[n]) return;
+      marquer(`substance : construction de ${n}`);
+      setVisited((v) => (v[n] ? v : { ...v, [n]: true }));
+    };
+    // 1.106 : la remise à zéro de visited est le seul coupable — elle jette Recherche et Stats,
+    // et les minuteries les rebâtissent une par une. Sur la même substance on ne jette rien ;
+    // on ajoute juste l'onglet ciblé. Les minuteries restent dans les deux cas : sur une page
+    // déjà bâtie « ajoute » renvoie le même objet, React ne redessine pas — et elles rattrapent
+    // le cas d'une page jamais construite (page refermée avant la fin de l'échelonnement).
+    if (memeSub) {
+      if (cible > 0) ajoute(TABS[cible]);
+    } else {
+      setVisited(cible > 0 ? { calendar: true, [TABS[cible]]: true } : { calendar: true });
+    }
     const t = [
       setTimeout(() => ajoute('history'), 800),
       setTimeout(() => ajoute('kinetics'), 1100),

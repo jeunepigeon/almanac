@@ -128,6 +128,24 @@ export function useGlobalPages({ activeTab, goTab, visited = {}, pos, gele = fal
       setDayDetail({ dayKey, dayTimestamp });
     }
   }, []);
+  // 1.107 : le « + » flottant n'existait que sur le Calendrier, il vaut pour tout Global.
+  // 1.108 : il est RENDU PAR L'ÉCRAN PRINCIPAL, hors du pager, et non plus dans chaque page —
+  // posé dans les pages, il glissait avec elles d'un onglet à l'autre. Dans une substance il a
+  // toujours été hors du pager, d'où la différence que tu voyais. Il est donc simplement renvoyé
+  // ici, et MainScreen le place au-dessus des quatre pages.
+  const fab = useMemo(() => (
+    <TouchableOpacity
+      style={styles.fab}
+      activeOpacity={0.85}
+      onPress={() => {
+        setPickerForDay(Date.now());
+        setPickerOpen(true);
+      }}
+    >
+      <Ionicons name="add" size={26} color={theme.colors.background} />
+    </TouchableOpacity>
+  ), []);
+
   const calendar = useGelPage(activeTab === 'calendar' && !gele, () => (
     <View style={{ flex: 1 }}>
       <ScrollableCalendar
@@ -138,16 +156,6 @@ export function useGlobalPages({ activeTab, goTab, visited = {}, pos, gele = fal
         showJumpButtons={true}
         onDayPress={ouvrirJour}
       />
-      <TouchableOpacity
-        style={styles.fab}
-        activeOpacity={0.85}
-        onPress={() => {
-          setPickerForDay(Date.now());
-          setPickerOpen(true);
-        }}
-      >
-        <Ionicons name="add" size={26} color={theme.colors.background} />
-      </TouchableOpacity>
     </View>
   ), [markersByDay]);
 
@@ -158,16 +166,18 @@ export function useGlobalPages({ activeTab, goTab, visited = {}, pos, gele = fal
     setTimeout(() => calApi.current?.jumpToDay(formatDayKey(ts), ts, teinte), 260);
   };
   const history = useGelPage(activeTab === 'history' && !gele, () => (visited.history ? (
-    <GlobalHistoryView
-      consumptions={allConsumptions}
-      substancesById={substancesById}
-      onTapConsumption={(c) => allerAuJour(c.timestamp, substancesById?.[c.substanceId ?? c.substance_id]?.color)}
-      onEditConsumption={(c) => {
-        const sub = substancesById?.[c.substanceId ?? c.substance_id];
-        if (sub) setEditingConso({ consumption: c, substance: sub });
-      }}
-      onDeleteConsumption={(c) => deleteConsumption(c.id, c.substanceId ?? c.substance_id)}
-    />
+    <View style={{ flex: 1 }}>
+      <GlobalHistoryView
+        consumptions={allConsumptions}
+        substancesById={substancesById}
+        onTapConsumption={(c) => allerAuJour(c.timestamp, substancesById?.[c.substanceId ?? c.substance_id]?.color)}
+        onEditConsumption={(c) => {
+          const sub = substancesById?.[c.substanceId ?? c.substance_id];
+          if (sub) setEditingConso({ consumption: c, substance: sub });
+        }}
+        onDeleteConsumption={(c) => deleteConsumption(c.id, c.substanceId ?? c.substance_id)}
+      />
+    </View>
   ) : null), [visited.history, allConsumptions, substancesById]);
 
   const stats = useGelPage(activeTab === 'stats' && !gele, () => (visited.stats ? (
@@ -183,15 +193,17 @@ export function useGlobalPages({ activeTab, goTab, visited = {}, pos, gele = fal
 
   // 1.64 : 4e page — toutes les substances sur le même axe
   const kinetics = useGelPage(activeTab === 'kinetics' && !gele, () => (visited.kinetics ? (
-    <KineticsPage
-      mode="global"
-      onOuvrirSubstance={(id) => useStore.getState().openSubstance(id, { tab: 'kinetics' })}
-      onModifier={(c) => {
-        const sub = substancesById?.[c.substanceId ?? c.substance_id];
-        if (sub) setEditingConso({ consumption: c, substance: sub });
-      }}
-      onSupprimer={(c) => deleteConsumption(c.id, c.substanceId ?? c.substance_id)}
-    />
+    <View style={{ flex: 1 }}>
+      <KineticsPage
+        mode="global"
+        onOuvrirSubstance={(id) => useStore.getState().openSubstance(id, { tab: 'kinetics' })}
+        onModifier={(c) => {
+          const sub = substancesById?.[c.substanceId ?? c.substance_id];
+          if (sub) setEditingConso({ consumption: c, substance: sub });
+        }}
+        onSupprimer={(c) => deleteConsumption(c.id, c.substanceId ?? c.substance_id)}
+      />
+    </View>
   ) : null), [visited.kinetics, substancesById]);
 
   const modals = (
@@ -284,7 +296,7 @@ export function useGlobalPages({ activeTab, goTab, visited = {}, pos, gele = fal
   // 1.46 : barre de réorganisation par-dessus les onglets (comme la page d'une substance)
   const reorgBar = countersEditing ? <ReorgBar onDone={requestCountersExit} /> : null;
 
-  return { header, calendar, history, stats, kinetics, modals, reorgBar };
+  return { header, fab, calendar, history, stats, kinetics, modals, reorgBar };
 }
 
 const styles = StyleSheet.create({

@@ -278,6 +278,12 @@ export default function MainScreen() {
           >
             {g.header}
           </Reanimated.View>
+          {/* 1.108 : le « + » de Global, fixe entre les quatre pages (il était dans chaque page et
+              glissait donc avec elles). Même traitement que les onglets : il part vers la droite
+              quand on revient à la liste. box-none pour ne capter que le bouton lui-même. */}
+          <Reanimated.View style={[styles.gFab, slideStyle]} pointerEvents="box-none">
+            {g.fab}
+          </Reanimated.View>
           {g.reorgBar}
         </View>
       </View>
@@ -328,6 +334,7 @@ const styles = StyleSheet.create({
   pager: { flex: 1 },
   page: { flex: 1 },
   gHeader: { position: 'absolute', top: 0, left: 0, right: 0, backgroundColor: theme.colors.background },
+  gFab: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 },
   // Barre de réorganisation de la liste (même aspect que celle des compteurs) : bas aligné sur la
   // ligne partager · points · cloche, déborde vers le haut
   reorgBar: {

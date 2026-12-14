@@ -1,13 +1,16 @@
 // 1.72 : la ligne de prise, une seule pour toute l'app — Recherche (substance et global)
 // et Cinétique (substance et global). Avant, trois implémentations divergeaient.
-// Charte retenue : point de couleur, heure, nom (au global), voie, dose, puis à droite
-// soit le compteur abrégé soit la date, et le crayon et la poubelle à la place du chevron.
+// Charte 1.108 : point de couleur, nom (au global), voie, dosage, puis à droite la date jj/mm,
+// le compteur abrégé, et le crayon et la poubelle.
+// Seule l'heure est sortie de la ligne : avec la date ET le compteur affichés tous les deux,
+// garder l'heure EN PLUS du dosage poussait la poubelle hors de l'écran. Le dosage, lui, tient.
+// 1.72 reste vrai : une seule ligne pour toute l'app — Recherche et Cinétique, substance et
+// global —, donc toute modification ici vaut pour les quatre listes.
 import { memo } from 'react';
 import { View, Text, Pressable, StyleSheet } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { theme } from '../theme';
 import { compter } from '../utils/perfLog';
-import { formatTime } from '../utils/dates';
 import LiveCounter from './LiveCounter';
 import haptics from '../utils/haptics';
 
@@ -24,7 +27,6 @@ function PriseRow({
   voie = null,       // c'est elle qui détermine la courbe, donc elle est partout
   dosage = null,
   notes = null,
-  droite = 'compteur', // 'compteur' (Recherche) | 'date' (Cinétique)
   onPress,
   onEdit,
   onDelete,
@@ -37,7 +39,6 @@ function PriseRow({
       style={({ pressed }) => [styles.row, pressed && onPress && styles.rowPressed]}
     >
       <View style={[styles.bullet, { backgroundColor: color || theme.colors.textFaint }]} />
-      <Text style={styles.heure}>{formatTime(timestamp)}</Text>
 
       <View style={styles.milieu}>
         <View style={styles.ligne1}>
@@ -52,9 +53,8 @@ function PriseRow({
         {!!notes && <Text style={styles.notes} numberOfLines={2}>{notes}</Text>}
       </View>
 
-      {droite === 'date'
-        ? <Text style={styles.date}>{dateCourte(timestamp)}</Text>
-        : <LiveCounter timestamp={timestamp} court style={styles.compteur} numberOfLines={1} />}
+      <Text style={styles.date}>{dateCourte(timestamp)}</Text>
+      <LiveCounter timestamp={timestamp} court style={styles.compteur} numberOfLines={1} />
 
       {!!onEdit && (
         <Pressable
@@ -89,7 +89,6 @@ export default memo(PriseRow, (a, b) => (
   && a.voie === b.voie
   && a.dosage === b.dosage
   && a.notes === b.notes
-  && a.droite === b.droite
   && !a.onPress === !b.onPress
   && !a.onEdit === !b.onEdit
   && !a.onDelete === !b.onDelete
@@ -106,14 +105,15 @@ const styles = StyleSheet.create({
   },
   rowPressed: { backgroundColor: theme.colors.surface },
   bullet: { width: 8, height: 8, borderRadius: 4 },
-  heure: { color: theme.colors.text, fontSize: theme.font.sizes.md, fontWeight: '300', fontVariant: ['tabular-nums'] },
   milieu: { flex: 1, gap: 2 },
   ligne1: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   nom: { color: theme.colors.text, fontSize: theme.font.sizes.md, fontWeight: '300', flexShrink: 1 },
   voie: { color: theme.colors.textMuted, fontSize: theme.font.sizes.sm, fontWeight: '300', flexShrink: 1 },
   dose: { color: theme.colors.textMuted, fontSize: theme.font.sizes.sm, fontWeight: '300' },
   notes: { color: theme.colors.textFaint, fontSize: theme.font.sizes.sm, fontStyle: 'italic', fontWeight: '300' },
-  compteur: { color: theme.colors.text, fontSize: theme.font.sizes.sm, fontWeight: '600', fontVariant: ['tabular-nums'] },
-  date: { color: theme.colors.textMuted, fontSize: theme.font.sizes.sm, fontWeight: '300', fontVariant: ['tabular-nums'] },
+  // 1.107 : date et compteur côte à côte à droite, tous les deux en petit (le compteur était
+  // en gras et en taille pleine quand il était seul).
+  compteur: { color: theme.colors.textFaint, fontSize: theme.font.sizes.sm, fontWeight: '300', fontVariant: ['tabular-nums'] },
+  date: { color: theme.colors.textFaint, fontSize: theme.font.sizes.sm, fontWeight: '300', fontVariant: ['tabular-nums'] },
   outil: { paddingHorizontal: 2 },
 });

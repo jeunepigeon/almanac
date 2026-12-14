@@ -79,8 +79,8 @@ export default function SubstancePicker({ visible, substances, onPick, onClose, 
                 <Text style={styles.rowName} numberOfLines={1}>{sub.name}</Text>
                 {line ? <Text style={styles.rowLine} numberOfLines={1}>{line}</Text> : null}
               </View>
-              <View style={[styles.plus, { backgroundColor: sub.color }]}>
-                <MaterialCommunityIcons name="plus" size={18} color={theme.colors.background} />
+              <View style={styles.plus}>
+                <MaterialCommunityIcons name="plus" size={26} color={sub.color} />
               </View>
             </Pressable>
           )}
@@ -105,5 +105,6 @@ const styles = StyleSheet.create({
   texts: { flex: 1 },
   rowName: { color: theme.colors.text, fontSize: theme.font.sizes.md, fontWeight: '300', letterSpacing: 0.5 },
   rowLine: { color: theme.colors.textMuted, fontSize: theme.font.sizes.sm, fontWeight: '300', marginTop: 2, fontVariant: ['tabular-nums'] },
-  plus: { width: 28, height: 28, borderRadius: 14, justifyContent: 'center', alignItems: 'center' },
+  // 1.105 — « + » nu à la couleur de la substance, sans cerclage (le carré ne sert qu'à l'alignement)
+  plus: { width: 28, height: 28, justifyContent: 'center', alignItems: 'center' },
 });

@@ -39,6 +39,11 @@ export default function SubstanceFormModal({
   // 1.65 : la grille fait 40 icônes vectorielles. Les monter en même temps que la fenêtre
   // retardait son apparition d'un bon moment ; on affiche la carte d'abord, la grille juste après.
   const [grillePrete, setGrillePrete] = useState(false);
+  // 1.107 : la case faisait 12.5 % de large pour 8 par ligne. 8 × 12.5 % = 100 %, mais l'arrondi
+  // au pixel près fait dépasser d'une fraction et la 8e case passe à la ligne : 5 lignes de 7 et
+  // une ligne bancale de 5. On mesure la largeur réelle de la grille et on pose une largeur en
+  // pixels entiers, ce qui tient quel que soit l'écran.
+  const [grilleW, setGrilleW] = useState(0);
   const nameRef = useRef(null);
 
   // 1.33 : « Renommer » / création → curseur dans le champ ET clavier ouvert.
@@ -181,15 +186,27 @@ export default function SubstanceFormModal({
               <>
                 <Text style={styles.fieldLabel}>Icône</Text>
                 <View
+                  onLayout={(e) => {
+                    const w = Math.floor(e.nativeEvent.layout.width);
+                    setGrilleW((p) => (p === w ? p : w));
+                  }}
                   style={[
                     styles.iconGridStatic,
                     { aspectRatio: (bigGrid ? 5 : 8) / Math.ceil(ICONS.length / (bigGrid ? 5 : 8)) },
                   ]}
                 >
-                  {grillePrete && ICONS.map((entry) => {
+                  {grillePrete && grilleW > 0 && ICONS.map((entry) => {
                     const selected = entry.id === iconId;
                     return (
-                      <View key={entry.id} style={[styles.iconCell, bigGrid && styles.iconCellBig]}>
+                      <View
+                        key={entry.id}
+                        style={[
+                          styles.iconCell,
+                          bigGrid && styles.iconCellBig,
+                          // 1.107 : largeur en pixels entiers, plus en pourcentage
+                          { width: Math.floor(grilleW / (bigGrid ? 5 : 8)) },
+                        ]}
+                      >
                         <TouchableOpacity
                           onPress={() => setIconId(entry.id)}
                           style={[
@@ -203,7 +220,7 @@ export default function SubstanceFormModal({
                         >
                           <SubstanceIcon
                             iconId={entry.id}
-                            size={bigGrid ? 30 : 18}
+                            size={bigGrid ? 30 : 26}
                             color={selected ? selectedColor : theme.colors.textMuted}
                           />
                         </TouchableOpacity>
@@ -321,11 +338,13 @@ const styles = StyleSheet.create({
     aspectRatio: 1,
     justifyContent: 'center',
     alignItems: 'center',
-    padding: 3,
+    // 1.108 : cases jointives, l'icône remplit la case (18 → 26)
+    padding: 1,
   },
   // Grille 5×8 (« Changer l'icône ») : cases 1/5, plus aérées
   iconCellBig: { width: '20%', padding: 5 },
-  iconCellInnerBig: { borderRadius: 8 },
+  // « Changer l'icône » garde ses cadres ; la grille de création n'en a plus (1.108)
+  iconCellInnerBig: { borderRadius: 8, borderColor: theme.colors.border },
   formScroll: { flexGrow: 0, flexShrink: 1 },
   iconCellInner: {
     width: '100%',
@@ -333,8 +352,10 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
     borderRadius: 4,
+    // 1.108 : plus de cadre autour de chaque icône — la bordure reste, transparente, pour que la
+    // case ne change pas de taille quand la sélection lui en donne une colorée.
     borderWidth: 1,
-    borderColor: theme.colors.border,
+    borderColor: 'transparent',
   },
   actions: {
     flexDirection: 'row',

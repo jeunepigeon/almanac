@@ -394,7 +394,6 @@ function ConsumptionRow({ consumption, color, voie, onPress, onEdit, onDelete })
       voie={voie}
       dosage={consumption.dosage}
       notes={consumption.notes}
-      droite="compteur"
       onPress={onPress}
       onEdit={onEdit}
       onDelete={onDelete}

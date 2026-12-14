@@ -32,7 +32,6 @@ const JourBloc = memo(function JourBloc({ item, substancesById, voieDe, onTap, o
             voie={voieDe(c)}
             dosage={c.dosage}
             notes={c.notes}
-            droite="compteur"
             onPress={() => onTap?.(c)}
             onEdit={() => onEdit?.(c)}
             onDelete={() => onDelete?.(c, sub)}

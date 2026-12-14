@@ -146,7 +146,6 @@ export default function KineticsPage({ mode = 'substance', substance = null, onO
               voie={p.k ? (ROUTE_LABELS[p.k.route] || p.k.name || null) : null}
               dosage={p.c?.dosage}
               notes={p.c?.notes}
-              droite="date"
               onPress={mode === 'substance' ? undefined : () => onOuvrirSubstance?.(p.substanceId)}
               onEdit={() => onModifier?.(p.c)}
               onDelete={() => setASupprimer(p)}

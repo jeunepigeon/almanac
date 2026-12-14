@@ -167,7 +167,12 @@ export default function StatsView({
       const cat = catOf[b.substance.id];
       if (!cat) { items.push({ kind: 'sub', id: b.substance.id, color: b.substance.color, label: b.substance.name, count: b.count, subIds: [b.substance.id] }); continue; }
       let it = byCat[cat.id];
-      if (!it) { it = byCat[cat.id] = { kind: 'cat', id: cat.id, color: cat.color, names: cat.names, count: 0, subIds: cat.subIds, counts: {} }; items.push(it); }
+      // 1.107 : la languette affichait un point par substance ENREGISTRÉE dans la catégorie
+      // (cat.names vient de substancesById, donc de toute l'app). Elle doit en afficher autant
+      // que le camembert en compte, c'est-à-dire une par substance consommée SUR LA PÉRIODE.
+      // breakdown ne contient que celles-là : on construit les noms en le parcourant.
+      if (!it) { it = byCat[cat.id] = { kind: 'cat', id: cat.id, color: cat.color, names: [], count: 0, subIds: cat.subIds, counts: {} }; items.push(it); }
+      it.names.push(b.substance.name);
       it.count += b.count; it.counts[b.substance.id] = b.count;
     }
     // 1.65 : catégories en premier, puis les substances de couleur unique
@@ -216,6 +221,11 @@ export default function StatsView({
     const top = globalStats.breakdown.find((b) => !pieSelection || pieSelection[b.substance.id] !== false);
     return top ? top.substance.color : color;
   }, [mode, globalStats, pieSelection, color]);
+
+  // 1.107 : « Heure de la journée » et « Jour de la semaine » agrègent TOUTES les substances au
+  // global ; les peindre à la couleur de la substance dominante laissait croire que les barres
+  // ne parlaient que d'elle. Blanc au global, couleur de la substance dans sa propre page.
+  const barColor = mode === 'global' ? theme.colors.text : dominantColor;
 
   // (1.31) supprimé : couleur dominante par jour + couleurs de segments — vestiges de l'ancienne
   // courbe arc-en-ciel, recalculés sur toutes les prises sans être affichés.
@@ -572,7 +582,7 @@ export default function StatsView({
 
           <ChartCard title="Heure de la journée">
             {stats.total > 0 ? (
-              <BarChart data={stats.hourDistribution} labels={HOUR_LABELS_24} color={dominantColor} height={100} />
+              <BarChart data={stats.hourDistribution} labels={HOUR_LABELS_24} color={barColor} height={100} />
             ) : (
               <View style={styles.emptyChart}><Text style={styles.emptyChartText}>Pas de consommation sur la période</Text></View>
             )}
@@ -580,7 +590,7 @@ export default function StatsView({
 
           <ChartCard title="Jour de la semaine">
             {stats.total > 0 ? (
-              <BarChart data={stats.weekdayDistribution} labels={WEEKDAY_LABELS} color={dominantColor} height={100} />
+              <BarChart data={stats.weekdayDistribution} labels={WEEKDAY_LABELS} color={barColor} height={100} />
             ) : (
               <View style={styles.emptyChart}><Text style={styles.emptyChartText}>Pas de consommation sur la période</Text></View>
             )}
